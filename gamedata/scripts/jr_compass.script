@@ -42,8 +42,6 @@ local spot_settings = {
     [clsid.zone_psy_s] = {"zone_psy", "PsyField", GetARGB(255, 70, 180, 255)}                   -- Пси зона
 }
 
-local zone_find = false
-
 local dev = device()
 
 local bio_showing = ogse.load_var("biomap_show", true)
@@ -173,8 +171,7 @@ function ui_compass:Update()
 
     self.panel:Show(true)
 
-    local color = lerp_color(COLORS.custom, COLORS.quest, zone_find, "zone_find")
-    self.bg:SetColor(color)
+    self.bg:SetColor(COLORS.custom)
 
     local dev_pos = dev.cam_pos
 
@@ -376,24 +373,12 @@ local function actor_on_update()
                 if pos:distance_to_sqr(dev_pos) < distance then
                     local spot_type = IsAnomaly(obj) and get_clsid(obj) or spot.type
 
-                    local is_crlc = spot_settings[spot_type][4]
-                    if is_crlc then
-                        local radius = spot_settings[spot_type][4] or 5
-                        local dist = pos:distance_to(dev_pos)
-                        if dist <= radius then
-                            zone_find = true
-                        else
-                            zone_find = false
-                        end
-                    end
-
                     compass_objects[obj:id()] =
                     {
                         obj = obj,
                         text = game.translate_string(spot_settings[spot_type][2] or (spot.hint and string.len(spot.hint) < 40) and spot.hint or nil) or nil,
                         color = spot_settings[spot_type][3] or COLORS.def,
-                        spot = spot_settings[spot_type][1] or "unknown",
-                        show = is_crlc and zone_find or nil
+                        spot = spot_settings[spot_type][1] or "unknown"
                     }
                 end
             end
