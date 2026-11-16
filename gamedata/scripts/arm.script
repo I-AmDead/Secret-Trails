@@ -121,12 +121,14 @@ end
 
 class "UIRadialMenu" (CUIScriptWnd)
 function UIRadialMenu:__init() super()
+    --self:SetFadeDurationDefault()
+
     self:SetWndRect(Frect():set(0,0,1024,768))
     self:AllowMovement(true)
     self:SetAutoDelete(true)
 
     self.xml = CScriptXmlInit()
-	self.xml:ParseFile("script_wnd\\ui_radial_menu.xml")
+    self.xml:ParseFile("script_wnd\\ui_radial_menu.xml")
 
     self.callbacks = {}
     self.option_data = {} -- Holds info about each option
@@ -377,20 +379,20 @@ function UIRadialMenu:OnAccept()
 end
 
 function UIRadialMenu:OnKeyboard(dik, keyboard_action)
-	CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
-	if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
-		if dik == DIK_keys.DIK_ESCAPE then
-			self:Close()
-		end
+    CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+    if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
+        if dik == DIK_keys.DIK_ESCAPE then
+            self:Close()
+        end
     else
-		if dik_to_bind(dik) == key_bindings.kRADIAL then
-			self:OnButtonClick(self.hovered_option_i)
-		end
-	end
-	return true
+        if dik_to_bind(dik) == key_bindings.kRADIAL then
+            self:OnButtonClick(self.hovered_option_i)
+        end
+    end
+    return true
 end
 
 function UIRadialMenu:Close()
-	self:GetHolder():start_stop_menu(self, true)
-	self:ClearCallbacks()
+    self:GetHolder():start_stop_menu(self, true)
+    self:ClearCallbacks()
 end
