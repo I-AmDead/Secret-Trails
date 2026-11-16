@@ -169,21 +169,14 @@ function options_dialog:InitControls()
     self:Init(0, 0, 1024, 768)
     self:Enable(true)
 
-    self:SetFadeDurationDefault()
-
     local xml = CScriptXmlInit()
     xml:ParseFile("script_wnd\\ui_mm_opt.xml")
 
     if self.owner then
-        xml:InitStatic("background", self)
-    end
-
-    local live_mode = not self.owner
-
-    if live_mode then
-        self.dialog = xml:InitStatic("main_dialog:dialog_ingame", self)
-    else
+        self.bg = xml:InitStatic("background", self)
         self.dialog = xml:InitStatic("main_dialog:dialog", self)
+    else
+        self.dialog = xml:InitStatic("main_dialog:dialog_ingame", self)
     end
 
     self.frame_buttons = xml:InitFrame("main_dialog:frame_buttons", self)
@@ -204,6 +197,8 @@ function options_dialog:InitControls()
 
     for i, v in ipairs(self.pages) do
         v:Init(265, 74, 500, 640)
+
+        v:SetFadeDurationDefault()
         v:SetAutoDelete(true)
         v:InitControls(xml, self)
         v:Show(false)
@@ -249,9 +244,11 @@ function options_dialog:UpdateOptValues(flag)
             OptMgr:UndoGroup(opt_name)
         end
     end
+
     if flag == true then
         OptMgr:OptionsPostAccept()
     end
+
     for _, opt_name in ipairs(opt_tbl) do
         OptMgr:SetCurrentValues(opt_name)
         OptMgr:SaveBackupValues(opt_name)
@@ -322,19 +319,14 @@ function options_dialog:OnBtnAccept()
     end
 
     self:UpdateOptValues(true)
-
     self:GetHolder():start_stop_menu(self, true)
-
 
     cmd("cfg_save")
 end
 
 function options_dialog:OnBtnCancel()
     mm:PlaySound("interface\\page")
-    self:UpdateOptValues(false)
-
     self:GetHolder():start_stop_menu(self, true)
-
 end
 
 function options_dialog:SetPage(index)
