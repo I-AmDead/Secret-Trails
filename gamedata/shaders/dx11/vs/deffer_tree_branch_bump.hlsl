@@ -9,16 +9,11 @@
 #include "common\common.h"
 #include "common\screenspace\check_screenspace.h"
 
-cbuffer dynamic_inter_grass
-{
-    float4 benders_pos[32];
-    float4 benders_pos_old[32];
-    float4 benders_setup;
-}
-
 #ifdef SSFX_WIND
 #include "common\screenspace\screenspace_wind.h"
 #endif
+
+#include "common\screenspace\screenspace_benders.h"
 
 v2p_bumped main(v_tree I)
 {
@@ -51,60 +46,8 @@ v2p_bumped main(v_tree I)
     // INTERACTIVE GRASS ( Bushes ) - SSS Update 15.4
     // https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders/
 #ifdef SSFX_INTER_GRASS
-    for (int b = 0; b < benders_setup.w; b++)
-    {
-        // Direction, Radius & Bending Strength, Distance and Height Limit
-        float3 dir = benders_pos[b + 16].xyz;
-        float3 rstr = float3(benders_pos[b].w, benders_pos[b + 16].ww); // .x = Radius | .yz = Str
-        bool non_dynamic = rstr.x <= 0 ? true : false;
-        float dist = distance(w_pos.xz, benders_pos[b].xz);
-        float height_limit = 1.0f - saturate(abs(pos.y - benders_pos[b].y) / (non_dynamic ? 2.0f : rstr.x));
-        height_limit *= (1.0f - tc.y); // Bushes uses UV Coor instead of H to limit displacement
-
-        // Adjustments ( Fix Radius or Dynamic Radius )
-        rstr.x = non_dynamic ? benders_setup.x : rstr.x;
-        rstr.yz *= non_dynamic ? benders_setup.yz : 1.0f;
-
-        // Strength through distance and bending direction.
-        float bend = 1.0f - saturate(dist / (rstr.x + 0.001f));
-        float3 bend_dir = normalize(w_pos.xyz - benders_pos[b].xyz) * bend;
-        float3 dir_limit = dir.y >= -1 ? saturate(dot(bend_dir.xyz, dir.xyz) * 5.0f) : 1.0f; // Limit if nedeed
-
-        // Apply direction limit
-        bend_dir.xz *= dir_limit.xz;
-
-        // Apply vertex displacement
-        w_pos.xz += bend_dir.xz * 2.25f * rstr.yy * height_limit; // Horizontal
-        w_pos.y -= bend * 0.67f * rstr.z * height_limit * dir_limit.y; // Vertical
-    }
-
-    // for old frame
-    for (int b = 0; b < benders_setup.w; b++)
-    {
-        // Direction, Radius & Bending Strength, Distance and Height Limit
-        float3 dir = benders_pos_old[b + 16].xyz;
-        float3 rstr = float3(benders_pos_old[b].w, benders_pos_old[b + 16].ww); // .x = Radius | .yz = Str
-        bool non_dynamic = rstr.x <= 0 ? true : false;
-        float dist = distance(w_pos_previous.xz, benders_pos_old[b].xz);
-        float height_limit = 1.0f - saturate(abs(pos.y - benders_pos_old[b].y) / (non_dynamic ? 2.0f : rstr.x));
-        height_limit *= (1.0f - tc.y); // Bushes uses UV Coor instead of H to limit displacement
-
-        // Adjustments ( Fix Radius or Dynamic Radius )
-        rstr.x = non_dynamic ? benders_setup.x : rstr.x;
-        rstr.yz *= non_dynamic ? benders_setup.yz : 1.0f;
-
-        // Strength through distance and bending direction.
-        float bend = 1.0f - saturate(dist / (rstr.x + 0.001f));
-        float3 bend_dir = normalize(w_pos_previous.xyz - benders_pos_old[b].xyz) * bend;
-        float3 dir_limit = dir.y >= -1 ? saturate(dot(bend_dir.xyz, dir.xyz) * 5.0f) : 1.0f; // Limit if nedeed
-
-        // Apply direction limit
-        bend_dir.xz *= dir_limit.xz;
-
-        // Apply vertex displacement
-        w_pos_previous.xz += bend_dir.xz * 2.25f * rstr.yy * height_limit; // Horizontal
-        w_pos_previous.y -= bend * 0.67f * rstr.z * height_limit * dir_limit.y; // Vertical
-    }
+    w_pos = tree_benders(w_pos, pos.y, tc.y, false);
+    w_pos_previous = tree_benders(w_pos_previous, pos.y, tc.y, true);
 #endif
 
     float hemi = clamp(I.N.w * consts.z + consts.w, 0.3f, 1.0f); // Limit hemi - SSS Update 14.5
