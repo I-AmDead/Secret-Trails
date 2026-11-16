@@ -1,6 +1,5 @@
 function elements(shader, t_base, t_second, t_detail)
 	shader:begin("accum_volume", "accum_sun_near")
-		:fog(false)
 		:zb(true, false, true)
 		:blend(false, blend.one, blend.zero)
 	shader:dx10cullmode(1)
@@ -29,7 +28,6 @@ end
 
 function element_2(shader, t_base, t_second, t_detail)
 	shader:begin("accum_volume", "accum_sun_far")
-		:fog(false)
 		:zb(true, false)
 		:blend(false, blend.one, blend.zero)
 	shader:dx10cullmode(1)

@@ -1,7 +1,7 @@
 function element_0(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "ogsr_ssr")
-		:fog(false)
 		:zb(false, false)
+
 	shader:dx10texture("s_position", "$user$position")
 	shader:dx10texture("s_diffuse", "$user$albedo")
 	shader:dx10texture("ssr_image", "$user$ssr1")
@@ -18,8 +18,8 @@ end
 
 function element_1(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "ogsr_ssr_combine")
-		:fog(false)
 		:zb(false, false)
+
 	shader:dx10texture("s_rimage", "$user$reflection")
 	shader:dx10texture("ssr_image", "$user$ssr2")
 	shader:dx10sampler("smp_nofilter")

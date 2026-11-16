@@ -2,7 +2,7 @@ function normal(shader, t_base, t_second, t_detail)
 	shader:add_shader_options("USE_BUMP", "1")
 	shader:add_shader_options("WPN_ANOMALY_EFFECT", "2")
 	shader:begin("deffer_base_hud_bump", "models_anomaly_weapons")
-		:fog(false)
+
 	local t_bump = get_bump_name(t_base)
 	shader:dx10texture("s_base", t_base)
 	shader:dx10texture("s_bump", t_bump)

@@ -1,6 +1,5 @@
 function normal(shader, t_base, t_second, t_detail)
 	shader:begin("accum_volume", "accum_volumetric_sun")
-		:fog(false)
 		:zb(false,false)
 		:blend(true,blend.one,blend.one)
 		:sorting(2, false)

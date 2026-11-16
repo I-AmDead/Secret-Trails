@@ -1,10 +1,9 @@
 function normal(shader, t_base, t_second, t_detail)
 	shader:begin("models_watch_glass", "models_watch_glass")
-		:fog(false)
 		:zb(true,false)
 		:blend(true,blend.srcalpha,blend.invsrcalpha)
-		:aref(true,0)
 		:sorting(2,true)
+
 	shader:dx10texture("s_base", t_base)
 	shader:dx10texture("s_hud_rain", "fx\\hud_rain")
 	shader:dx10texture("s_glass_distortion", "watch\\watch_glass_distortion")

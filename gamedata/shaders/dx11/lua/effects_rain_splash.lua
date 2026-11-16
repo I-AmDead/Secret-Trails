@@ -7,7 +7,6 @@ function normal(shader, t_base, t_second, t_detail)
 	shader:begin("effects_rain", "effects_rain_splash")
 		:zb(true,false)
 		:blend(true,blend.srcalpha,blend.invsrcalpha)
-		:aref(true,0)
 
 	shader:dx10texture("s_base", "fx\\rain_splash")
 	shader:dx10texture("s_rimage", "$user$reflection")

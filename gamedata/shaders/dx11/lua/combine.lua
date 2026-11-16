@@ -1,6 +1,5 @@
 function element_0(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "combine_1")
-		:fog(false)
 		:zb(false, false)
 		:blend(true, blend.invsrcalpha,blend.srcalpha)
 		:dx10stencil(true, cmp_func.lessequal, 255, 0, stencil_op.keep, stencil_op.keep, stencil_op.keep)
@@ -23,7 +22,6 @@ end
 
 function element_1(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "combine_distort")
-		:fog(false)
 		:zb(false, false)
 	shader:dx10texture("s_position", "$user$position")
 	shader:dx10texture("s_image", "$user$backbuffer")
@@ -34,7 +32,6 @@ end
 
 function element_2(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "combine_tonemap")
-		:fog(false)
 		:zb(false, false)
 	shader:dx10texture("s_diffuse", "$user$albedo")
 	shader:dx10texture("s_accumulator", "$user$accum")
@@ -48,7 +45,6 @@ end
 
 function element_3(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "combine_2_naa")
-		:fog(false)
 		:zb(false, false)
 	shader:dx10texture("s_position", "$user$position")
 	shader:dx10texture("s_image", "$user$backbuffer")

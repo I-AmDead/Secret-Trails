@@ -1,7 +1,7 @@
 function normal(shader, t_base, t_second, t_detail)
 	shader:begin("stub_notransform_postpr", "postprocess")
-		:fog(false)
 		:zb(false,false)
+
 	shader:dx10texture("s_base1", "$user$postprocess")
 	shader:dx10texture("s_base2", "$user$postprocess")
 	shader:dx10texture("s_noise", "fx\\fx_noise2")
@@ -12,8 +12,8 @@ end
 
 function l_special(shader, t_base, t_second, t_detail)
 	shader:begin("stub_notransform_postpr", "postprocess_CM")
-		:fog(false)
 		:zb(false,false)
+
 	shader:dx10texture("s_base1", "$user$postprocess")
 	shader:dx10texture("s_base2", "$user$postprocess")
 	shader:dx10texture("s_noise", "fx\\fx_noise2")

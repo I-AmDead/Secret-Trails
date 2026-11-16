@@ -1,6 +1,5 @@
 function elements(shader, t_base, t_second, t_detail, ps_shader, jitter_enable)
 	shader:begin("accum_volume", ps_shader)
-		:fog(false)
 		:zb(false, false)
 		:blend(true, blend.one, blend.one)
 	shader:dx10texture("s_position", "$user$position")

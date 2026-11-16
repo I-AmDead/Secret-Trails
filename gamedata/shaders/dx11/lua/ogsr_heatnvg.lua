@@ -2,8 +2,8 @@ function element_0(shader, t_base, t_second, t_detail)
 	shader:add_shader_options("HEATNVG", "1")
 
 	shader:begin("stub_screen_space", "ogsr_heatnvg")
-		:fog(false)
 		:zb(false, false)
+
 	shader:dx10texture("s_image", "$user$backbuffer")
 	shader:dx10texture("s_position", "$user$position")
 	shader:dx10texture("s_bloom_new", "$user$pp_bloom")

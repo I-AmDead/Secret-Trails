@@ -1,7 +1,7 @@
 function element_0(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "ogsr_bloom")
-		:fog(false)
 		:zb(false, false)
+
 	shader:dx10texture("s_position", "$user$position")
 	shader:dx10texture("s_scene", "$user$blur_2")
 	shader:dx10texture("s_emissive", "$user$ssfx_bloom_emissive")
@@ -12,8 +12,8 @@ end
 
 function element_1(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "ogsr_bloom_combine")
-		:fog(false)
 		:zb(false, false)
+
 	shader:dx10texture("s_bloom", "$user$ssfx_bloom_tmp2")
 	shader:dx10texture("s_emissive", "$user$ssfx_bloom_emissive")
 	shader:dx10texture("s_ssfx_lensdirt", "fx\\lens_dirt")

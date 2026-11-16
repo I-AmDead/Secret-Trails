@@ -17,7 +17,6 @@ function normal(shader, t_base, t_second, t_detail)
 		:sorting(2, false)
 		:blend(true,blend.srcalpha,blend.invsrcalpha)
 		:zb(true,false)
-		:fog(true)
 
 	shader:dx10texture("s_base", tex_base)
 	shader:dx10texture("s_nmap", tex_nmap)
