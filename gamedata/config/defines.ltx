@@ -1,3 +1,83 @@
+[hud_ik]
+enabled                                  = true
+sway                                     = true
+sway_section                             = hud_sway
+sway_section_1                           = hud_sway
+sway_section_5                           = hud_sway
+sway_section_7                           = hud_sway
+shoulder_follow                          = 0.150
+pole_follow                              = 0.500
+twist_k                                  = 0.500 
+reach_k                                  = 0.995
+arm_r                                    = r_clavicle, r_upperarm, r_forearm, r_forearm_twist, r_hand
+arm_l                                    = l_clavicle, l_upperarm, l_forearm, l_forearm_twist, l_hand
+
+[hud_sway]
+; the look: the weapon lags behind the turns of the camera, per rad/s of the turn
+look_pos                                 = 0.01, 0.0010, 0.0035 ;0.003, 0.0030, 0.005 
+look_rot                                 = 8.0, 9.0, -10.0 ;-7.5, 5.5, 8.0
+look_max_pos                             = 0.2 ;0.2
+look_max_rot                             = 8.0, 5.5000, 10.0 ;8.2, 4.0000, 7.0
+look_freq                                = 2.25 ;1.1 
+look_damping                             = 1.5 ;1.3
+
+; the movement: the weapon lags behind the velocity of the camera (it goes with the steps of the body), per m/s
+move_pos                                 = 0.0040, 0.0120, 0.0050
+move_rot                                 = 0.6000, 1.2000, 5.0000
+move_max_pos                             = 0.0350
+move_max_rot                             = 4.0000, 6.0000, 6.0000
+move_freq                                = 2.5000
+move_damping                             = 0.6000
+
+; the steps: a figure eight, two steps a cycle
+bob_pos                                  = 0.002, 0.0025, 0.001
+bob_rot                                  = 0.35, -0.2, -2.0
+bob_step_rate                            = 1.2
+bob_speed_ref                            = 2.5 
+bob_max_k                                = 1.0
+bob_sprint_k                             = 3.0
+bob_crouch_k                             = 2.0
+bob_blend                                = 0.5 ; s
+
+; the jump and the landing: the peak of the kick (land_* - per m/s of the fall)
+jump_pos                                 = 0.0000, -0.0100, 0.0000
+jump_rot                                 = 0.0000, -15.0000, 0.0000
+land_pos                                 = 0.0000, -0.0150, -0.0020
+land_rot                                 = -0.3000, -2.0000, 0.5
+land_max_speed                           = 10.0000
+kick_freq                                = 1.5
+kick_damping                             = 0.6
+
+; the poses (sprint_* - for the items without anm_idle_sprint or with procedural_sprint = true)
+crouch_pos                               = -0.0050, -0.0080, -0.0100
+crouch_rot                               = 0.0000, -0.5000, -10.0000
+sprint_pos                               = 0.0000, -0.0300, -0.0400
+sprint_rot                               = -25.0000, -15.0000, -20.0000
+air_pos                                  = 0.0000, 0.0060, -0.0060
+air_rot                                  = -0.7000, 2.0000, -5.0000
+pose_freq                                = 2.0000
+pose_damping                             = 0.5
+
+; the breath, more and faster when there is no stamina
+breath_pos                               = 0.0006, 0.0012, 0.0000
+breath_rot                               = 0.2500, 0.3500, 0.2000
+breath_period                            = 4.5000
+breath_tired_k                           = 2.5000
+psy_rot                                  = 2.0000, 2.0000, 3.0000
+psy_speed                                = 12.0000
+
+; the aim keeps this part of every motion
+aim_look_k                               = 0.3000
+aim_move_k                               = 0.2500
+aim_bob_k                                = 0.2000
+aim_kick_k                               = 0.5000
+aim_pose_k                               = 0.0000
+aim_breath_k                             = 0.0500
+
+; the mass (the weight of the item): the lag times k, the springs slower by k, k = (weight / mass_ref) ^ mass_k
+mass_ref                                 = 3.5000
+mass_k                                   = 0.4000
+
 [hud_base]
 aim_hud_offset_pos                       = 0, 0, 0
 aim_hud_offset_rot                       = 0, 0, 0
@@ -150,6 +230,8 @@ jump_aim_transition_time                 = 0.5
 fall_aim_transition_time                 = 0.7
 
 walk_hud_offset_pos                      = -0.015, -0.015, -0.02
+
+walk_enabled = false
 
 dof_transition_time                      = 0.3
 dof_zoom_params                          = 0.1, 0.3, 0, 1.6
