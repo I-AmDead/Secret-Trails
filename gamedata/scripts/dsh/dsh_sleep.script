@@ -65,6 +65,23 @@ function change_gg_need_sleep(v)
     test_sleep_pp()
 end
 
+local function eye_close()
+    local h, cnt = nil, 20
+    h = level.add_call(function()
+        local fade = cnt > 10 and (20 - cnt) * 0.1 or cnt * 0.1
+        level.screen_fx_set("sleepy", "sleep", fade, fade)
+        cnt = cnt - 1
+        if cnt > 0 then
+            h:set_pause(100)
+        end
+        return cnt == 0
+    end,
+    function()
+        level.screen_fx_set("sleepy", "sleep", 0, 0)
+    end)
+    return h
+end
+
 local zevota_flag = 0
 function test_sleep_pp()
     -- Вычисляем потребность во сне один раз
@@ -83,6 +100,10 @@ function test_sleep_pp()
     local level_sleepness = 0
     if not laucer_item_special_effect.boosting("boost_power_restore") then
         if sleep_need > 244 then
+            level_sleepness = 5
+        elseif sleep_need > 230 then
+            level_sleepness = 4
+        elseif sleep_need > 210 then
             level_sleepness = 3
         elseif sleep_need > 190 then
             level_sleepness = 2
@@ -96,18 +117,20 @@ function test_sleep_pp()
 
     -- Сначала очищаем предыдущие эффекты
     if zevota_flag > 0 or laucer_item_special_effect.boosting("boost_power_restore") then
-        level.remove_pp_effector(999)
+        level.screen_fx_set("blur", "sleepness", 0, 0)
     end
 
     -- Применяем новые эффекты
     if level_sleepness >= 2 then
         zevota()
-        level.add_pp_effector("black.ppe", 105, false)
-        level.add_pp_effector("yantar_underground_psi.ppe", 999, true)
-        level.set_pp_effector_factor(999, level_sleepness == 3 and 7.5 or 5.0)
+        eye_close()
+        level.screen_fx_set("blur", "sleepness", level_sleepness * 0.1, level_sleepness * 0.1)
     elseif level_sleepness == 1 then
         zevota()
+        eye_close()
     end
+
+    log3("level_sleepness = %s, sleep_need = %s", level_sleepness, sleep_need)
 
     zevota_flag = level_sleepness
 end
