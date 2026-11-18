@@ -1,138 +1,210 @@
-local hud_show = false
-local quickslot_show = false
-local ammo_show = false
+-- HUD: показ/скрытие через движковый fade (CUIWindow::Show + SetFadeDuration).
+-- Скрытие откладывается до завершения fade-in.
+-- on_key_up не блокируется input_allowed() — иначе залипание.
+-- on_update форсирует скрытие при перехвате ввода / смерти / потере фокуса.
 
-local hud_alpha = 0
-local quickslot_alpha = 0
-local ammo_alpha = 0
+local FADE_DURATION_IN = 0.5
+local FADE_DURATION_OUT = 5
+local QUICKSLOT_COUNT = 4
+local ICON_SIZE       = 256
+local QUICK_INFO_SIZE = { x = 256, y = 128 }
+local OFFSCREEN_RECT  = { x = 1000, y = 1000, w = 0, h = 0 }
 
-local function on_key_down(key, bind)
-	if level.main_input_receiver() or not db.actor:alive() then return end
+-- want         — чего хотим (нажата ли группа)
+-- hide_pending — хотим скрыть, но fade-in ещё не доехал до конца
+local state = {
+	hud       = { want = false, hide_pending = false },
+	quickslot = { want = false, hide_pending = false },
+	ammo      = { want = false, hide_pending = false },
+}
 
-	if bind == key_bindings.kSCORES then
-		hud_show = true
+local function keys(...)
+	local set = {}
+	for _, k in ipairs({ ... }) do set[k] = true end
+	return set
+end
+
+local AMMO_KEYS = keys(
+	key_bindings.kWPN_FIRE,
+	key_bindings.kWPN_RELOAD,
+	key_bindings.kWPN_NEXT,
+	key_bindings.kWPN_FUNC,
+	key_bindings.kWPN_FIREMODE_PREV,
+	key_bindings.kWPN_FIREMODE_NEXT,
+	key_bindings.kBORE,
+	key_bindings.kNEXT_SLOT,
+	key_bindings.kPREV_SLOT
+)
+
+local QUICKSLOT_KEYS = keys(
+	key_bindings.kQUICK_SLOT_1,
+	key_bindings.kQUICK_SLOT_2,
+	key_bindings.kQUICK_SLOT_3,
+	key_bindings.kQUICK_SLOT_4
+)
+
+local QUICKSLOT_STATICS = {}
+for i = 1, QUICKSLOT_COUNT do
+	QUICKSLOT_STATICS[i] = "quick_slot_back_" .. i
+end
+
+local function is_ammo_key(bind)
+	return AMMO_KEYS[bind] or (bind >= key_bindings.kWPN_1 and bind <= key_bindings.kWPN_7)
+end
+
+local function is_quickslot_key(bind)
+	return QUICKSLOT_KEYS[bind]
+end
+
+local function input_allowed()
+	return not level.main_input_receiver() and db.actor and db.actor:alive()
+end
+
+local function find_window(name)
+	local wnd = get_main_window():GetStatic(name)
+	if wnd then return wnd end
+	local custom = get_hud():GetCustomStatic(name)
+	return custom and custom:wnd() or nil
+end
+
+-- Полностью ли окно проявилось (fade-in доехал до 1.0)?
+local function fully_shown(wnd)
+	if not wnd then return true end
+	if wnd.IsFading then
+		return not wnd:IsFading()
 	end
-	if bind >= key_bindings.kQUICK_SLOT_1 and bind <= key_bindings.kQUICK_SLOT_4 then
-		quickslot_show = true
+	return true
+end
+
+-- Применяем намерение к окну: сначала доехать до 1.0, потом гаснуть.
+local function apply_window(wnd, group)
+	if not wnd then return end
+
+	if group.want then
+		group.hide_pending = false
+		if not wnd:IsShown() then
+			wnd:SetFadeDuration(FADE_DURATION_IN)
+			wnd:Show(true)
+		end
+		return
 	end
-	if bind == key_bindings.kWPN_FIRE 
-	or bind == key_bindings.kWPN_RELOAD 
-	or bind == key_bindings.kWPN_NEXT 
-	or bind == key_bindings.kWPN_FUNC 
-	or bind == key_bindings.kWPN_FIREMODE_PREV 
-	or bind == key_bindings.kWPN_FIREMODE_NEXT 
-	or bind == key_bindings.kBORE 
-	or (bind >= key_bindings.kWPN_1 and bind <= key_bindings.kWPN_7)
-	or bind == key_bindings.kNEXT_SLOT 
-	or bind == key_bindings.kPREV_SLOT then
-		ammo_show = true
+
+	-- Хотим скрыть.
+	if wnd:IsShown() and fully_shown(wnd) then
+		group.hide_pending = false
+		wnd:SetFadeDuration(FADE_DURATION_OUT)
+		wnd:Show(false)
+		return
+	end
+
+	-- Ещё не доехало до 1.0 — подождём.
+	if not fully_shown(wnd) then
+		group.hide_pending = true
 	end
 end
 
-local function on_key_up(key, bind)
-	if level.main_input_receiver() or not db.actor:alive() then return end
-
-	if bind == key_bindings.kSCORES then
-		dsh.wait_condition(function() return hud_alpha >= 250 end, function() hud_show = false end)
-	end
-	if bind >= key_bindings.kQUICK_SLOT_1 and bind <= key_bindings.kQUICK_SLOT_4 then
-		dsh.wait_condition(function() return quickslot_alpha >= 250 end, function() quickslot_show = false end)
-	end
-	if bind == key_bindings.kWPN_FIRE 
-	or bind == key_bindings.kWPN_RELOAD 
-	or bind == key_bindings.kWPN_NEXT 
-	or bind == key_bindings.kWPN_FUNC 
-	or bind == key_bindings.kWPN_FIREMODE_PREV 
-	or bind == key_bindings.kWPN_FIREMODE_NEXT 
-	or bind == key_bindings.kBORE 
-	or (bind >= key_bindings.kWPN_1 and bind <= key_bindings.kWPN_7)
-	or bind == key_bindings.kNEXT_SLOT 
-	or bind == key_bindings.kPREV_SLOT then
-		dsh.wait_condition(function() return ammo_alpha >= 250 end, function() ammo_show = false end)
+local function apply_group(group_key, names)
+	local group = state[group_key]
+	for _, name in ipairs(names) do
+		apply_window(find_window(name), group)
 	end
 end
 
-local function alpha_static(static_name, alpha)
-	local wnd = get_main_window()
+local function update_quest_text()
 	local hud = get_hud()
-	local static_1 = wnd:GetStatic(static_name)
-	local static_2 = hud:GetCustomStatic(static_name)
-	if static_1 then
-		static_1:SetAlphaValue(alpha)
-	elseif static_2 then
-		static_2:wnd():SetAlphaValue(alpha)
+	local static = hud:GetCustomStatic("main_task_script") or hud:AddCustomStatic("main_task_script")
+	if not static then return end
+	local obj = gametask.active_objection()
+	static:wnd():SetText(obj and game.translate_string(obj:get_description()) or game.translate_string("st_no_active_task"))
+end
+
+local function update_gun_jammed(wnd)
+	local gj = wnd:GetStatic("gun_jammed")
+	if not gj then return end
+	local target = db.actor:active_item()
+	if not target then
+		gj:SetWndRect(OFFSCREEN_RECT.x, OFFSCREEN_RECT.y, OFFSCREEN_RECT.w, OFFSCREEN_RECT.h)
+		return
+	end
+	local hud_sect   = get_string(target:section(), "hud")
+	local shell_bone = get_string(hud_sect, "shell_bone", "wpn_body")
+	local world_pos  = vector():add(target:bone_position(shell_bone, true), device().cam_pos)
+	local ui_pos     = game.world2ui(world_pos, true)
+	gj:SetWndSize(ICON_SIZE, ICON_SIZE)
+	local size = gj:GetWndSize()
+	gj:SetWndPos(ui_pos.x - size.x * 0.5, ui_pos.y - size.y * 0.5)
+end
+
+local function update_quick_info(wnd)
+	local qi = wnd:GetStatic("quick_info")
+	if not qi then return end
+	local target = level.get_target_obj()
+	if not target then
+		qi:SetWndRect(OFFSCREEN_RECT.x, OFFSCREEN_RECT.y, OFFSCREEN_RECT.w, OFFSCREEN_RECT.h)
+		return
+	end
+	local pos = game.world2ui(target:center())
+	qi:SetWndSize(QUICK_INFO_SIZE.x, QUICK_INFO_SIZE.y)
+	local size = qi:GetWndSize()
+	if target:is_stalker() and target:alive() then
+		pos.y = pos.y - size.y
+	end
+	qi:SetWndPos(pos.x - size.x * 0.5, pos.y - size.y * 0.5)
+end
+
+-- ── События ввода ────────────────────────────────────────────
+
+local function on_key_down(_, bind)
+	if not input_allowed() then return end
+
+	if bind == key_bindings.kSCORES then
+		state.hud.want = true
+		state.quickslot.want = true
+		state.ammo.want = true
+	elseif is_quickslot_key(bind) then
+		state.quickslot.want = true
+	elseif is_ammo_key(bind) then
+		state.ammo.want = true
 	end
 end
+
+local function on_key_up(_, bind)
+	-- Не блокируем через input_allowed() — иначе залипание
+	-- при отпускании клавиши в момент перехвата ввода.
+	if bind == key_bindings.kSCORES then
+		state.hud.want = false
+		state.quickslot.want = false
+		state.ammo.want = false
+	elseif is_quickslot_key(bind) then
+		state.quickslot.want = false
+	elseif is_ammo_key(bind) then
+		state.ammo.want = false
+	end
+end
+
+-- ── on_update ────────────────────────────────────────────────
 
 local function on_update()
-    local active_objection = gametask.active_objection()
-	local quest_static = get_hud():GetCustomStatic("main_task_script") or get_hud():AddCustomStatic("main_task_script")
-	quest_static:wnd():SetText(active_objection and game.translate_string(active_objection:get_description()) or game.translate_string("st_no_active_task"))
-	if hud_show then
-		hud_alpha = hud_alpha < 250 and hud_alpha + 5 or 255
-		alpha_static("main_task_script", hud_alpha)
-	else
-		hud_alpha = hud_alpha > 0.5 and hud_alpha - 0.5 or 0
-		alpha_static("main_task_script", hud_alpha)
+	update_quest_text()
+
+	-- Страховка от залипания: перехват ввода / смерть — гасим всё.
+	if not input_allowed() then
+		state.hud.want = false
+		state.quickslot.want = false
+		state.ammo.want = false
 	end
 
-	if quickslot_show or hud_show then
-		quickslot_alpha = quickslot_alpha < 250 and quickslot_alpha + 5 or 255
-		for i = 1, 4 do
-			alpha_static("quick_slot_back_"..i, quickslot_alpha)
-		end
-	else
-		quickslot_alpha = quickslot_alpha > 0.5 and quickslot_alpha - 0.5 or 0
-		for i = 1, 4 do
-			alpha_static("quick_slot_back_"..i, quickslot_alpha)
-		end
-	end
-
-	if ammo_show or hud_show then
-		ammo_alpha = ammo_alpha < 250 and ammo_alpha + 5 or 255
-		alpha_static("static_weapon", ammo_alpha)
-	else
-		ammo_alpha = ammo_alpha > 0.5 and ammo_alpha - 0.5 or 0
-		alpha_static("static_weapon", ammo_alpha)
-	end
+	apply_group("hud",       { "main_task_script" })
+	apply_group("quickslot", QUICKSLOT_STATICS)
+	apply_group("ammo",      { "static_weapon" })
 
 	local wnd = get_main_window()
-	local gun_jammed = wnd:GetStatic("gun_jammed")
-	if gun_jammed then
-		local target = db.actor:active_item()
-		if target then
-			local hud_sect = get_string(target:section(), "hud")
-			local shell_bone = get_string(hud_sect, "shell_bone", "wpn_body")
-			local shell_bone_pos = target:bone_position(shell_bone, true)
-			local shell_pos = vector().add(shell_bone_pos, device().cam_pos)
-			local pos = game.world2ui(shell_pos, true)
-			gun_jammed:SetWndSize(256, 256)
-			local wnd_size = gun_jammed:GetWndSize()
-			gun_jammed:SetWndPos(pos.x - (wnd_size.x * 0.5), pos.y - (wnd_size.y * 0.5))
-		else
-			gun_jammed:SetWndRect(1000, 1000, 0, 0)
-		end
-	end
-
-	local quick_info = wnd:GetStatic("quick_info")
-	if quick_info then
-		local target = level.get_target_obj()
-		if target then
-			local pos = game.world2ui(target:center())
-			quick_info:SetWndSize(256, 128)
-			local wnd_size = quick_info:GetWndSize()
-			if target:is_stalker() and target:alive() then
-				pos.y = pos.y - wnd_size.y
-			end
-			quick_info:SetWndPos(pos.x - (wnd_size.x * 0.5), pos.y - (wnd_size.y * 0.5))
-		else
-			quick_info:SetWndRect(1000, 1000, 100, 100)
-		end
-	end
+	update_gun_jammed(wnd)
+	update_quick_info(wnd)
 end
 
 function attach(sm)
-	sm:subscribe({ signal = "on_key_down",	fun = on_key_down })
-	sm:subscribe({ signal = "on_key_up",	fun = on_key_up   })
-	sm:subscribe({ signal = "on_update",	fun = on_update	  })
+	sm:subscribe({ signal = "on_key_down", fun = on_key_down })
+	sm:subscribe({ signal = "on_key_up",   fun = on_key_up   })
+	sm:subscribe({ signal = "on_update",   fun = on_update   })
 end

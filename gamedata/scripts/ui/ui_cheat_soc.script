@@ -4,6 +4,7 @@ class "list_item"(CUIListItemEx)
 function list_item:__init()
     super()
     self:SetWndRect(0, 0, 430, 22)
+    self:SetFadeDurationDefault()
 
     self.nm = CUIStatic()
     self.nm:SetAutoDelete(true)
@@ -33,6 +34,7 @@ function cheat_menu:__init(owner)
     self:InitControls()
     self:InitCallBacks()
     self:FillList()
+    self:SetFadeDurationDefault()
 end
 
 function cheat_menu:__finalize()
@@ -72,10 +74,10 @@ end
 
 function cheat_menu:InitControls()
     self:Init(0, 0, 1024, 768)
+    self:SetFadeDurationDefault()
 
     local xml = CScriptXmlInit()
     xml:ParseFile("script_wnd\\ui_cheat_soc.xml")
-    xml:InitStatic("background", self)
 
     local dialog = xml:InitStatic("main_dialog:dialog", self)
     xml:InitStatic("main_dialog:cap_cheat", dialog)
@@ -137,7 +139,7 @@ end
 
 function cheat_menu:OnBtnCancel()
     self:GetHolder():start_stop_menu(self, true)
-    self.owner:Show(true)
+    self.owner:BackgroundShow(false)
 end
 
 function cheat_menu:OnBtnDelItem()

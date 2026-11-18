@@ -168,12 +168,12 @@ end
 function options_dialog:InitControls()
     self:Init(0, 0, 1024, 768)
     self:Enable(true)
+    self:SetFadeDurationDefault()
 
     local xml = CScriptXmlInit()
     xml:ParseFile("script_wnd\\ui_mm_opt.xml")
 
     if self.owner then
-        self.bg = xml:InitStatic("background", self)
         self.dialog = xml:InitStatic("main_dialog:dialog", self)
     else
         self.dialog = xml:InitStatic("main_dialog:dialog_ingame", self)
@@ -197,8 +197,8 @@ function options_dialog:InitControls()
 
     for i, v in ipairs(self.pages) do
         v:Init(265, 74, 500, 640)
-
         v:SetFadeDurationDefault()
+
         v:SetAutoDelete(true)
         v:InitControls(xml, self)
         v:Show(false)
@@ -312,6 +312,8 @@ end
 
 function options_dialog:OnBtnAccept()
     mm:PlaySound("interface\\page")
+    self.owner:BackgroundShow(false)
+    self.owner:Show(true)
 
     if need_restart then
         self:GetHolder():start_stop_menu(self.message_box, true)
@@ -326,6 +328,8 @@ end
 
 function options_dialog:OnBtnCancel()
     mm:PlaySound("interface\\page")
+    self.owner:BackgroundShow(false)
+    self.owner:Show(true)
     self:GetHolder():start_stop_menu(self, true)
 end
 

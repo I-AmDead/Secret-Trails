@@ -4,7 +4,7 @@ local kScreen = math.min((1024 / 768) / (device().width / device().height), 1)
 local cell_size = 25		-- размер иконки в описании свойств предмета
 local vert_interval = 2		-- параметр vert_interval в скролле
 
-local shift_show_descr = 700  -- через какое время после наведения курсора будет показано окно, ms
+local shift_show_descr = 300  -- через какое время после наведения курсора будет показано окно, ms
 
 local color_default = {255, 255, 255, 255}
 local color_gray = {255, 160, 160, 160}
@@ -118,6 +118,7 @@ function CUIDescriptionWnd:__init(owner) super()
 	self.k_icon = cell_size * kScreen / 50
 
 	self:Init(0, 0, 1024, 768)
+
 	self:SetAutoDelete(true)
 
 	self.xml = CScriptXmlInit()
@@ -137,6 +138,7 @@ function CUIDescriptionWnd:__init(owner) super()
 	self.cond_frame = self.xml:InitStatic("description:frame_condition", self.frame)
 	self.cond_scale = self.xml:InitProgressBar("description:condition_progress", self.cond_frame)
 
+	self.frame:SetFadeDuration(shift_show_descr / 1000)
 	self.frame:Show(false)
 
 	self:subscribe()
@@ -153,6 +155,7 @@ function CUIDescriptionWnd:subscribe()
       { signal = "on_key_down", fun = self.OnKeyPress, self = self },
       { signal = "on_wheel", fun = self.OnMouseWheel, self = self },
       { signal = "on_update",  fun = self.OnUpdate, self = self },
+      { signal = "on_item_menu",  fun = self.OnItemFocusLost, self = self },
     }
     local sm = ogsr_signals.get_mgr()
     for _, s in ipairs( subscribed ) do
@@ -171,14 +174,16 @@ function CUIDescriptionWnd:unsubscribe()
     end
     subscribed = false
   end
+
   self.itemInFocus = -1
-  self.shift_tmr = nil
   self.keypressed = nil
   self.frame:Show(false)
 end
 
 function CUIDescriptionWnd:HideDescription()
-	if self.frame:IsShown() then self.frame:Show(false) end
+	if self.frame:IsShown() then
+		self.frame:Show(false)
+	end
 end
 
 function CUIDescriptionWnd:OnMouseWheel(mode)
@@ -199,6 +204,7 @@ function CUIDescriptionWnd:ShowProps(tbl, separator)
 		local b = tbl[i + 1]
 
 		st = self.xml:InitStatic("props", self.scroll_v)
+		st:SetFadeDuration(shift_show_descr / 1000)
 
 		local left = st:GetWidth() / 2
 
@@ -212,6 +218,7 @@ function CUIDescriptionWnd:ShowProps(tbl, separator)
 		st.text_1_1:SetVTextAlign(CGameFont.valCenter)
 		st.text_1_1:SetTextAlign(CGameFont.alLeft)
 		st.text_1_1:SetText(a[2])
+		st.text_1_1:SetFont(GetFontCustom("ui_font_saar16"))
 		st:AttachChild(st.text_1_1)
 
 		st.text_1_2 = CUIStatic()
@@ -220,6 +227,7 @@ function CUIDescriptionWnd:ShowProps(tbl, separator)
 		st.text_1_2:SetVTextAlign(CGameFont.valCenter)
 		st.text_1_2:SetTextAlign(CGameFont.alRight)
 		st.text_1_2:SetText(a[3])
+		st.text_1_2:SetFont(GetFontCustom("ui_font_saar16"))
 		st:AttachChild(st.text_1_2)
 
 		if b then
@@ -233,6 +241,7 @@ function CUIDescriptionWnd:ShowProps(tbl, separator)
 			st.text_2_1:SetVTextAlign(CGameFont.valCenter)
 			st.text_2_1:SetTextAlign(CGameFont.alLeft)
 			st.text_2_1:SetText(b[2])
+			st.text_2_1:SetFont(GetFontCustom("ui_font_saar16"))
 			st:AttachChild(st.text_2_1)
 
 			st.text_2_2 = CUIStatic()
@@ -241,6 +250,7 @@ function CUIDescriptionWnd:ShowProps(tbl, separator)
 			st.text_2_2:SetVTextAlign(CGameFont.valCenter)
 			st.text_2_2:SetTextAlign(CGameFont.alRight)
 			st.text_2_2:SetText(b[3])
+			st.text_2_2:SetFont(GetFontCustom("ui_font_saar16"))
 			st:AttachChild(st.text_2_2)
 		end
 
@@ -254,7 +264,7 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, type)
 	for i = 1, #tbl, 2 do
 		local a = tbl[i]
 		local b = tbl[i + 1]
-		local color = color_gray
+		local color = color_default
 
 		local st = self.xml:InitStatic("props_ini", self.scroll_v)
 		st:SetHeight(cell_size)
@@ -275,6 +285,8 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, type)
 		st.text:SetTextAlign(CGameFont.alRight)
 		st.text:SetTextY((cell_size / 2) - 8)
 		st.text:SetText(game.translate_string(news_manager.get_inv_name(a)))
+        st.text:SetFont(GetFontCustom("ui_font_saar16"))
+
 		if (type == "ammo" and a == get_cur_wpn_ammo_section(self.item)) 
 		or (type == "scope" and news_manager.get_inv_name(a) == news_manager.get_inv_name(get_string(self.section, "scope_name")))
 		or (type == "silencer" and ogse_wpn_utils.get_silencer_flag(self.item))
@@ -289,7 +301,7 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, type)
 		end
 
 		if b then
-			color = color_gray
+			color = color_default
 			local left = st:GetWidth() / 2
 
 			w = math.min(CIconParams(b).grid_width, 2) * 50
@@ -307,6 +319,8 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, type)
 			st.text2:SetTextAlign(CGameFont.alRight)
 			st.text2:SetTextY((cell_size / 2) - 8)
 			st.text2:SetText(game.translate_string(news_manager.get_inv_name(b)))
+			st.text2:SetFont(GetFontCustom("ui_font_saar16"))
+
 			if (type == "ammo" and b == get_cur_wpn_ammo_section(self.item)) 
 			or (type == "scope" and news_manager.get_inv_name(b) == news_manager.get_inv_name(get_string(self.section, "scope_name")))
 			or (type == "silencer" and ogse_wpn_utils.get_silencer_flag(self.item))
@@ -329,9 +343,7 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, type)
 end
 
 function CUIDescriptionWnd:ShowDescription(item)
-	if not item then return end
-
-	if not self.owner then return end
+	if not item or not self.owner then return end
 
 	self.scroll_v:Clear()
 
@@ -715,32 +727,33 @@ end
 
 function CUIDescriptionWnd:Remove()
 	self:unsubscribe()
-	self.shift_tmr = nil
 	self.keypressed = nil
 	self.owner = nil
 end
 
-function CUIDescriptionWnd:OnItemFocus( obj )
-	self.itemInFocus = obj:id()
+function CUIDescriptionWnd:OnItemFocus(obj)
+	if self.keypressed then return end
 
-	self.shift_tmr = time_global() + shift_show_descr
+	if self.itemInFocus ~= obj:id() then
+		self:HideDescription()
+		self.itemInFocus = obj:id()
+	end
+
+	if self.itemInFocus and (self.itemInFocus > 65535 or alife():object(self.itemInFocus)) and not self.frame:IsFading() then
+		self:ShowDescription(level.object_by_id(self.itemInFocus))
+	end
 end
 
-function CUIDescriptionWnd:OnItemFocusLost( obj )
-	if self.itemInFocus == obj:id() then
-		self.itemInFocus = nil
-	end
+function CUIDescriptionWnd:OnItemFocusLost(obj)
 	if not self.keypressed then
 		self:HideDescription()
 	end
+	self.itemInFocus = nil
 end
 
-function CUIDescriptionWnd:OnUpdate(delta) --Если сюда передали аргументом передали true - обновление будет форсировано.
-	if (not self.keypressed and self.shift_tmr and self.shift_tmr < time_global()) or delta == true then
-		if self.itemInFocus and (self.itemInFocus > 65535 or alife():object(self.itemInFocus)) then
-			self:ShowDescription(level.object_by_id(self.itemInFocus))
-		end
-		self.shift_tmr = nil
+function CUIDescriptionWnd:OnUpdate(delta)
+	if self.itemInFocus and (self.itemInFocus > 65535 or alife():object(self.itemInFocus)) and not (self.frame:IsFading() or self.frame:IsShown()) then
+		self:ShowDescription(level.object_by_id(self.itemInFocus))
 	end
 end
 
@@ -748,7 +761,6 @@ function CUIDescriptionWnd:OnKeyPress(key, bind)
 	if bind ~= key_bindings.kFOCUS then return end
 
 	if self.itemInFocus then
-		self:OnUpdate(true)
 		self.keypressed = true
 	else
 		self.keypressed = nil

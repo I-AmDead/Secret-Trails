@@ -2,6 +2,9 @@
 -- KRodin (c) 2018
 -- Исправил утечки памяти из-за неудаления частей меню после его закрытия (см. main_menu:close_and_delete_menu())
 
+local PARALLAX = 20 -- the background moves after the mouse up to this, px (back_movie is larger by twice this)
+local PARALLAX_SPEED = 3 -- 1/s
+
 class "main_menu"(CUIScriptWnd)
 function main_menu:__init()
     super()
@@ -16,9 +19,6 @@ function main_menu:__finalize()
 end
 
 function main_menu:InitControls()
-    local screen = device()
-    screen_aspect_ratio = screen.width / screen.height
-
     self:Init(0, 0, 1024, 768)
 
     self.xml = CScriptXmlInit()
@@ -32,7 +32,7 @@ function main_menu:InitControls()
     self.message_box = CUIMessageBoxEx()
     self:Register(self.message_box, "msg_box")
 
-    self.xml:InitStatic("ogsm_version", self):SetText("Secret Trails 2012-2025")
+    self.xml:InitStatic("ogsm_version", self):SetText("Secret Trails 2012-2026")
     local static_version = self.xml:InitStatic("static_version", self)
     static_version:SetText("For feedback and help, visit ")
     static_version:AdjustWidthToText()
@@ -45,6 +45,20 @@ function main_menu:InitControls()
     local btn_ogsr = self.xml:Init3tButton("btn_ogsr", self)
     btn_ogsr:SetWndPos(static_engine:GetWidth() + static_engine:GetWndPos().x, static_engine:GetWndPos().y)
     self:Register(btn_ogsr, "btn_ogsr")
+
+    -- Specifically for Fade
+    self.bg = self.xml:InitStatic("background_fade", self)
+    self.vignette = self.xml:InitStatic("vignette_fade", self)
+    self.bg:Show(false)
+    self.vignette:Show(false)
+
+	self.back_movie_pos = self.back_movie:GetWndPos()
+	self.parallax = {x = 0, y = 0}
+end
+
+function main_menu:BackgroundShow(show)
+    self.bg:Show(show)
+    self.vignette:Show(show)
 end
 
 function main_menu:InitCallBacks()
@@ -84,6 +98,25 @@ function main_menu:InitCallBacks()
     self:AddCallback("msg_box", ui_events.MESSAGE_BOX_CANCEL_CLICKED, self.OnMsgCancel, self)
     self:AddCallback("msg_box", ui_events.MESSAGE_BOX_YES_CLICKED, self.OnMsgYes, self)
     self:AddCallback("msg_box", ui_events.MESSAGE_BOX_NO_CLICKED, self.OnMsgNo, self)
+end
+
+function main_menu:Update()
+	CUIScriptWnd.Update(self)
+
+	local dt = math.min(device().time_delta_continual / 1000, 0.1)
+	local mx, my = self:GetMousePosX(), self:GetMousePosY()
+	local tx, ty = 0, 0
+
+	if mx >= 0 and mx <= 1024 and my >= 0 and my <= 768 then
+		tx = (0.5 - mx / 1024) * 2 * PARALLAX
+		ty = (0.5 - my / 768) * 2 * PARALLAX * 0.75
+	end
+
+	local k = math.min(1, dt * PARALLAX_SPEED)
+	self.parallax.x = math.max(-PARALLAX, math.min(PARALLAX, self.parallax.x + (tx - self.parallax.x) * k))
+	self.parallax.y = math.max(-PARALLAX, math.min(PARALLAX, self.parallax.y + (ty - self.parallax.y) * k))
+
+	self.back_movie:SetWndPos(self.back_movie_pos.x + self.parallax.x, self.back_movie_pos.y + self.parallax.y)
 end
 
 function main_menu:OnMsgOk()
@@ -163,7 +196,7 @@ function main_menu:OnButton_save_clicked()
     mm:PlaySound("interface\\page")
     ui_mm_save_load_dialog.fill_savedgames_list(self.save_dlg)
     self:GetHolder():start_stop_menu(self.save_dlg, true)
-
+    self:BackgroundShow(true)
 end
 
 function main_menu:OnButton_load_clicked()
@@ -175,7 +208,7 @@ function main_menu:OnButton_load_clicked()
     mm:PlaySound("interface\\page")
     ui_mm_save_load_dialog.fill_savedgames_list(self.load_dlg)
     self:GetHolder():start_stop_menu(self.load_dlg, true)
-
+    self:BackgroundShow(true)
 end
 
 function main_menu:OnButton_options_clicked()
@@ -186,7 +219,7 @@ function main_menu:OnButton_options_clicked()
     mm:PlaySound("interface\\page")
     self.opt_dlg:UpdateOptValues()
     self:GetHolder():start_stop_menu(self.opt_dlg, true)
-
+    self:BackgroundShow(true)
 end
 
 function main_menu:OnButton_discord()
@@ -225,6 +258,7 @@ function main_menu:OnKeyboard(dik, keyboard_action)
         elseif dik == DIK_keys.DIK_F1 then
             if ogse.check_game() and DEV_MODE and ui_cheat_main then
                 ui_cheat_main.start_menu(self)
+                self:BackgroundShow(true)
             end
         elseif dik == DIK_keys.DIK_F2 then
             if ogse.check_game() and DEV_MODE then
