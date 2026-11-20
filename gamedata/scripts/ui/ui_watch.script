@@ -39,8 +39,13 @@ end
 
 local function update_game_time()
     if watch_mode == 1 then
-        local game_time = c2t(game.get_game_time())
-        shader_set_custom_param("game_time", game_time.h, game_time.m, game_time.s, game_time.ms)
+        if GetAlt() then
+            local real_time = os.date("*t")
+            shader_set_custom_param("game_time", real_time.hour, real_time.min, real_time.sec, 0)
+        else
+            local game_time = c2t(game.get_game_time())
+            shader_set_custom_param("game_time", game_time.h, game_time.m, game_time.s, game_time.ms)
+        end
     end
 end
 
@@ -80,7 +85,7 @@ local function on_update()
 end
 
 local function on_first_update()
-    watch_mode = ogse.load_var("watch_mode", 1)
+    watch_mode = ogse.load_var("watch_mode", 2)
 end
 
 function attach(sm)
