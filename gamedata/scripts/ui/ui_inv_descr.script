@@ -1,10 +1,10 @@
 
 
 local kScreen = math.min((1024 / 768) / (device().width / device().height), 1)
-local cell_size = 25		-- размер иконки в описании свойств предмета
+local cell_size = 30		-- размер иконки в описании свойств предмета
 local vert_interval = 2		-- параметр vert_interval в скролле
 
-local shift_show_descr = 300  -- через какое время после наведения курсора будет показано окно, ms
+local shift_show_descr = 400  -- через какое время после наведения курсора будет показано окно, ms
 
 local color_default = {255, 255, 255, 255}
 local color_gray = {255, 160, 160, 160}
@@ -156,6 +156,7 @@ function CUIDescriptionWnd:subscribe()
       { signal = "on_wheel", fun = self.OnMouseWheel, self = self },
       { signal = "on_update",  fun = self.OnUpdate, self = self },
       { signal = "on_item_menu",  fun = self.OnItemFocusLost, self = self },
+      { signal = "on_drag_drop",  fun = self.OnItemFocusLost, self = self },
     }
     local sm = ogsr_signals.get_mgr()
     for _, s in ipairs( subscribed ) do
@@ -181,6 +182,9 @@ function CUIDescriptionWnd:unsubscribe()
 end
 
 function CUIDescriptionWnd:HideDescription()
+	self.scroll_v:Clear()
+		self.itemInFocus = nil
+
 	if self.frame:IsShown() then
 		self.frame:Show(false)
 	end
@@ -351,46 +355,31 @@ function CUIDescriptionWnd:ShowDescription(item)
 	self.section = item:section()
 	self.condition = item:condition()
 
+    local st = self.xml:InitStatic("props", nil)
+    local stH = st:GetHeight() + vert_interval
+    self.stH = stH
+
 	local inv_name = news_manager.get_inv_name(self.section)
+	local description = game.translate_string(sys_ini:r_string(self.section, "description"))
 
 	self.addH = 0
-
-	local icon = CIconParams(self.section)
-
-	tx = icon.grid_x * 40
-	ty = icon.grid_y * 40
-	tw = icon.grid_width * 35
-	th = icon.grid_height * 40
-
-	local px = 170 - (tw / 2)
-	local py = 0 - icon.grid_height
-
-	local vert_add = th
-
-	if icon.grid_height < 2 then
-		vert_add = vert_add + (th / 2)
-	end
-
-	if icon.grid_height > 2 then
-		py = py + icon.grid_height
-	end
-
 	self:AddIndent(20)
 
-	self.icon_sect = CUIStatic()
-	self.icon_sect:SetWindowName("CUIStatic_icon")
-	--self.scroll_v:AddWindow(self.icon_sect, false)
-	local st = self.xml:InitStatic("props_ini", self.scroll_v)
-	st:SetHeight(vert_add)
-	st:AttachChild(self.icon_sect)
-	self.icon_sect:SetAutoDelete(false)
-	CIconParams(self.section):set_shader(self.icon_sect)
-	self.icon_sect:Init(px, py, tw, th)
+    local item_icon = self.xml:InitStatic("description:item_icon", self.scroll_v)
+    item_icon:SetHeight(40 * get_u32(self.section, "inv_grid_height"))
+    self.addH = self.addH + item_icon:GetHeight() + vert_interval
 
-	self.addH = self.addH + vert_add
-	self:AddIndent(20)
+    local parent = item_icon
+    parent:DetachAll()
 
-	local description = game.translate_string(sys_ini:r_string(self.section, "description"))
+    local icon = CreateCellItem(self.item:get_inventory_item())
+    icon:Init(parent, 0.8)
+
+    local st = self.xml:InitStatic("props", self.scroll_v)
+    self.addH = self.addH + self.stH
+
+    local i = icon:GetIcon()
+    i.icon_group = get_u32(self.section, "icon_group", 0)
 
 	self.inv_name:SetTextST(inv_name)
 
