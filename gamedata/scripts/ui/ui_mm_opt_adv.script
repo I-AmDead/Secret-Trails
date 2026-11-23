@@ -44,7 +44,7 @@ local control_init_funs = {
     ["check"] = function(xml, parent, control_params)
         local ctr = xml:InitCheck("option_adv:check_item", parent)
         return ctr
-    end
+    end,
 }
 
 function script_get_value(ctrl)
@@ -143,7 +143,7 @@ function opt_adv:InitControls(xml, handler)
                 if group == "script" then
                     table.insert(self.script_ctrs, {
                         ["control"] = ctl,
-                        ["option"] = opt
+                        ["option"] = opt,
                     })
 
                     if ctr_type == "track" then
@@ -152,10 +152,9 @@ function opt_adv:InitControls(xml, handler)
                         ctl:SetMax(1)
                     end
 
-                    handler:AddCallback("option_adv:" .. ctr_type .. "_" .. opt_key,
-                        ctr_type == "list" and ui_events.LIST_ITEM_SELECT or ui_events.BUTTON_CLICKED, function()
-                            script_get_value(ctl)
-                        end)
+                    handler:AddCallback("option_adv:" .. ctr_type .. "_" .. opt_key, ctr_type == "list" and ui_events.LIST_ITEM_SELECT or ui_events.BUTTON_CLICKED, function()
+                        script_get_value(ctl)
+                    end)
                 else
                     ctl:OptionItemRegister(opt, group)
 
@@ -172,9 +171,12 @@ function opt_adv:InitControls(xml, handler)
                 end
 
                 if need_restart == 1 then
-                    handler:AddCallback("option_adv:" .. ctr_type .. "_" .. opt_key,
+                    handler:AddCallback(
+                        "option_adv:" .. ctr_type .. "_" .. opt_key,
                         ctr_type == "list" and ui_events.LIST_ITEM_SELECT or ui_events.BUTTON_CLICKED,
-                        handler.show_need_restart_wnd, handler)
+                        handler.show_need_restart_wnd,
+                        handler
+                    )
                 end
             end
         end

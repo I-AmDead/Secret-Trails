@@ -1,9 +1,9 @@
 local hint_colors = {
-    ["gray"]   = { 255, 255, 255, 255 },
-    ["white"]  = { 255, 255, 255, 255 },
-    ["green"]  = { 255, 0, 128, 0 },
+    ["gray"] = { 255, 255, 255, 255 },
+    ["white"] = { 255, 255, 255, 255 },
+    ["green"] = { 255, 0, 128, 0 },
     ["yellow"] = { 255, 186, 149, 0 },
-    ["red"]    = { 255, 255, 0, 0 },
+    ["red"] = { 255, 255, 0, 0 },
 }
 
 local function separator(text)
@@ -146,7 +146,7 @@ local video_params = {
 --    end
 --end
 
-class "options_dialog" (CUIScriptWnd)
+class "options_dialog"(CUIScriptWnd)
 function options_dialog:__init(owner)
     super()
     mm = _G.main_menu.get_main_menu()
@@ -209,7 +209,9 @@ function options_dialog:InitControls()
         btn:SetWndPos((i - 1) * btn:GetWidth(), 0)
         v.button = btn
 
-        local goToPage = function() self:SetPage(i) end
+        local goToPage = function()
+            self:SetPage(i)
+        end
 
         self:Register(btn, "btn_to_controls_" .. i)
         self:AddCallback("btn_to_controls_" .. i, ui_events.BUTTON_CLICKED, goToPage)
@@ -345,7 +347,7 @@ function options_dialog:SetPage(index)
     self.pages[index].button:SetCheck(true)
 
     if self.search_edit then
-        self.search_edit:Show(index ~= 4)  -- Hide search for CONTROLS (index 4)
+        self.search_edit:Show(index ~= 4) -- Hide search for CONTROLS (index 4)
         if self.pages[index].filter then
             self.pages[index]:filter(self.search_edit:GetText())
         end

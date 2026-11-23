@@ -7,9 +7,18 @@ local MSGBOX_LOAD = 3
 local MSGBOX_SAVE = 4
 
 local months = {
-    Jan = "01", Feb = "02", Mar = "03", Apr = "04",
-    May = "05", Jun = "06", Jul = "07", Aug = "08",
-    Sep = "09", Oct = "10", Nov = "11", Dec = "12"
+    Jan = "01",
+    Feb = "02",
+    Mar = "03",
+    Apr = "04",
+    May = "05",
+    Jun = "06",
+    Jul = "07",
+    Aug = "08",
+    Sep = "09",
+    Oct = "10",
+    Nov = "11",
+    Dec = "12",
 }
 
 local function delete_save_game(filename)
@@ -30,14 +39,7 @@ local function file_data(fname)
     local date_time = string.format("%02d:%02d %02d/%02d/%d", h, min, d, m, y)
     local health = string.format("\\n%s %d%%", game.translate_string("ui_inv_health"), sg:actor_health() * 100)
 
-    return string.format(
-        "%s: %s\\n%s: %s%s",
-        game.translate_string("st_level"),
-        game.translate_string(sg:level_name()),
-        game.translate_string("ui_inv_time"),
-        date_time,
-        health
-    )
+    return string.format("%s: %s\\n%s: %s%s", game.translate_string("st_level"), game.translate_string(sg:level_name()), game.translate_string("ui_inv_time"), date_time, health)
 end
 
 function fill_savedgames_list(wnd)
@@ -57,7 +59,8 @@ function fill_savedgames_list(wnd)
 end
 
 class "save_load_item"(CUIListItemEx)
-function save_load_item:__init() super()
+function save_load_item:__init()
+    super()
     self:SetWndRect(0, 0, 430, 22)
     self:SetFadeDurationDefault()
 
@@ -81,7 +84,8 @@ function save_load_item:__init() super()
 end
 
 class "save_load_dialog"(CUIScriptWnd)
-function save_load_dialog:__init(is_save_dlg) super()
+function save_load_dialog:__init(is_save_dlg)
+    super()
     self.mm = _G.main_menu.get_main_menu()
     self.is_save_dlg = is_save_dlg
     self.msgbox_id = MSGBOX_NONE

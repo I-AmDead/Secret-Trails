@@ -52,8 +52,8 @@ function main_menu:InitControls()
     self.bg:Show(false)
     self.vignette:Show(false)
 
-	self.back_movie_pos = self.back_movie:GetWndPos()
-	self.parallax = {x = 0, y = 0}
+    self.back_movie_pos = self.back_movie:GetWndPos()
+    self.parallax = { x = 0, y = 0 }
 end
 
 function main_menu:BackgroundShow(show)
@@ -77,7 +77,7 @@ function main_menu:InitCallBacks()
     -- options
     self:AddCallback("btn_options", ui_events.BUTTON_CLICKED, self.OnButton_options_clicked, self)
 
-    -- load																		
+    -- load
     self:AddCallback("btn_load", ui_events.BUTTON_CLICKED, self.OnButton_load_clicked, self)
 
     -- save
@@ -101,22 +101,22 @@ function main_menu:InitCallBacks()
 end
 
 function main_menu:Update()
-	CUIScriptWnd.Update(self)
+    CUIScriptWnd.Update(self)
 
-	local dt = math.min(device().time_delta_continual / 1000, 0.1)
-	local mx, my = self:GetMousePosX(), self:GetMousePosY()
-	local tx, ty = 0, 0
+    local dt = math.min(device().time_delta_continual / 1000, 0.1)
+    local mx, my = self:GetMousePosX(), self:GetMousePosY()
+    local tx, ty = 0, 0
 
-	if mx >= 0 and mx <= 1024 and my >= 0 and my <= 768 then
-		tx = (0.5 - mx / 1024) * 2 * PARALLAX
-		ty = (0.5 - my / 768) * 2 * PARALLAX * 0.75
-	end
+    if mx >= 0 and mx <= 1024 and my >= 0 and my <= 768 then
+        tx = (0.5 - mx / 1024) * 2 * PARALLAX
+        ty = (0.5 - my / 768) * 2 * PARALLAX * 0.75
+    end
 
-	local k = math.min(1, dt * PARALLAX_SPEED)
-	self.parallax.x = math.max(-PARALLAX, math.min(PARALLAX, self.parallax.x + (tx - self.parallax.x) * k))
-	self.parallax.y = math.max(-PARALLAX, math.min(PARALLAX, self.parallax.y + (ty - self.parallax.y) * k))
+    local k = math.min(1, dt * PARALLAX_SPEED)
+    self.parallax.x = math.max(-PARALLAX, math.min(PARALLAX, self.parallax.x + (tx - self.parallax.x) * k))
+    self.parallax.y = math.max(-PARALLAX, math.min(PARALLAX, self.parallax.y + (ty - self.parallax.y) * k))
 
-	self.back_movie:SetWndPos(self.back_movie_pos.x + self.parallax.x, self.back_movie_pos.y + self.parallax.y)
+    self.back_movie:SetWndPos(self.back_movie_pos.x + self.parallax.x, self.back_movie_pos.y + self.parallax.y)
 end
 
 function main_menu:OnMsgOk()
@@ -246,7 +246,9 @@ function main_menu:OnKeyboard(dik, keyboard_action)
                 self:close_and_delete_menu()
             end
         elseif dik == DIK_keys.DIK_N then -- personal_test
-            xpcall(function() dofile(getFS():update_path("$game_scripts$", "personal_test.lua")) end, log1)
+            xpcall(function()
+                dofile(getFS():update_path("$game_scripts$", "personal_test.lua"))
+            end, log1)
         elseif dik == DIK_keys.DIK_P then -- SDATA
             if ogse.check_game() and DEV_MODE then
                 if not _sdata.GlobalEnable then
