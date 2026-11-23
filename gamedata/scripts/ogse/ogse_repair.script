@@ -332,20 +332,8 @@ function repair_dialog:rep_btn() -- кнопка частичного ремон
         local list_box = self:GetListWnd("list_window")
         --------------------------------------------------------
         if self.cur_rem_textur then
-            self.cur_rem_textur:DetachFromParent()
+            self.cur_rem_textur:DetachAll()
             self.cur_rem_textur = nil
-        end
-        if self.has_sil then
-            self.silencer_rem_textur:DetachFromParent()
-            self.silencer_rem_textur = nil
-        end
-        if self.has_gl then
-            self.grenade_rem_textur:DetachFromParent()
-            self.grenade_rem_textur = nil
-        end
-        if self.has_scope then
-            self.scope_rem_textur:DetachFromParent()
-            self.scope_rem_textur = nil
         end
         self.item_name_rem:Show(false)
         self.stepcost:Show(false)
@@ -404,20 +392,8 @@ function repair_dialog:rep_btn_full() -- кнопка полного ремон�
         local list_box = self:GetListWnd("list_window")
         --------------------------------------------------------
         if self.cur_rem_textur then
-            self.cur_rem_textur:DetachFromParent()
+            self.cur_rem_textur:DetachAll()
             self.cur_rem_textur = nil
-        end
-        if self.has_sil then
-            self.silencer_rem_textur:DetachFromParent()
-            self.silencer_rem_textur = nil
-        end
-        if self.has_gl then
-            self.grenade_rem_textur:DetachFromParent()
-            self.grenade_rem_textur = nil
-        end
-        if self.has_scope then
-            self.scope_rem_textur:DetachFromParent()
-            self.scope_rem_textur = nil
         end
         self.item_name_rem:Show(false)
         self.stepcost:Show(false)
@@ -454,7 +430,7 @@ end
 
 function repair_dialog:on_quit()
     self:GetHolder():start_stop_menu(self, true)
-    self:ClearCallbacks()
+    --self:ClearCallbacks()
 end
 
 function repair_dialog:AddItemToList(item_num, item_name, item_cond)
@@ -474,115 +450,28 @@ end
 -- Рисуем ремонтируемый предмет
 function repair_dialog:DrawCurRemItem(de_item, x, y)
     if self.cur_rem_textur then
-        self.cur_rem_textur:DetachFromParent()
+        self.cur_rem_textur:DetachAll()
         self.cur_rem_textur = nil
-    end
-    if self.grenade_rem_textur then
-        self.grenade_rem_textur:DetachFromParent()
-        self.grenade_rem_textur = nil
-    end
-    if self.scope_rem_textur then
-        self.scope_rem_textur:DetachFromParent()
-        self.scope_rem_textur = nil
-    end
-    if self.silencer_rem_textur then
-        self.silencer_rem_textur:DetachFromParent()
-        self.silencer_rem_textur = nil
     end
 
     local di_section = de_item:section()
-    local sect_addon
     local xa, ya, wa, ha
-    local x_g, y_g, x_sco, y_sco, x_sil, y_sil
 
-    local a = self.cur_rem_textur
-    if not a then
-        self.cur_rem_textur = CUIStatic()
-        a = self.cur_rem_textur
-        a:SetWindowName("cur_rem_textur")
-        a:SetAutoDelete(true)
-        CIconParams(di_section):set_shader(a)
-        self:AttachChild(a)
-    end
-
-    tx = get_u32(di_section, "inv_grid_x") * 50
-    ty = get_u32(di_section, "inv_grid_y") * 50
     tw = get_u32(di_section, "inv_grid_width") * 50
     th = get_u32(di_section, "inv_grid_height") * 50
 
     x = x - (tw / 4)
     y = y - (th / 4)
 
-    -- a:SetOriginalRect(tx,ty,tw,th)
-    a:Init(x, y, tw / 2, th / 2)
-
-    -- Рисуем подствольник
-    if self.has_gl then
-        sect_addon = get_string(di_section, "grenade_launcher_name")
-        x_g = x + (get_u32(di_section, "grenade_launcher_x") / 2)
-        y_g = y + (get_u32(di_section, "grenade_launcher_y") / 2)
-        xa = get_u32(sect_addon, "inv_grid_x") * 50
-        ya = get_u32(sect_addon, "inv_grid_y") * 50
-        wa = get_u32(sect_addon, "inv_grid_width") * 50
-        ha = get_u32(sect_addon, "inv_grid_height") * 50
-
-        local b = self.grenade_rem_textur
-        if not b then
-            self.grenade_rem_textur = CUIStatic()
-            b = self.grenade_rem_textur
-            b:SetWindowName("grenade_rem_textur")
-            b:SetAutoDelete(true)
-            CIconParams(sect_addon):set_shader(b)
-            self:AttachChild(b)
-        end
-        -- b:SetOriginalRect(xa,ya,wa,ha)
-        b:Init(x_g, y_g, wa / 2, ha / 2)
-    end
-
-    -- Рисуем оптический прицел
-    if self.has_scope then
-        sect_addon = get_string(di_section, "scope_name")
-        x_sco = x + (get_u32(di_section, "scope_x") / 2)
-        y_sco = y + (get_u32(di_section, "scope_y") / 2)
-        xa = get_u32(sect_addon, "inv_grid_x") * 50
-        ya = get_u32(sect_addon, "inv_grid_y") * 50
-        wa = get_u32(sect_addon, "inv_grid_width") * 50
-        ha = get_u32(sect_addon, "inv_grid_height") * 50
-
-        local b = self.scope_rem_textur
-        if not b then
-            self.scope_rem_textur = CUIStatic()
-            b = self.scope_rem_textur
-            b:SetWindowName("scope_rem_textur ")
-            b:SetAutoDelete(true)
-            CIconParams(sect_addon):set_shader(b)
-            self:AttachChild(b)
-        end
-        -- b:SetOriginalRect(xa,ya,wa,ha)
-        b:Init(x_sco, y_sco, wa / 2, ha / 2)
-    end
-
-    -- Рисуем глушитель
-    if self.has_sil then
-        sect_addon = get_string(di_section, "silencer_name")
-        x_sil = x + (get_u32(di_section, "silencer_x") / 2)
-        y_sil = y + (get_u32(di_section, "silencer_y") / 2)
-        xa = get_u32(sect_addon, "inv_grid_x") * 50
-        ya = get_u32(sect_addon, "inv_grid_y") * 50
-        wa = get_u32(sect_addon, "inv_grid_width") * 50
-        ha = get_u32(sect_addon, "inv_grid_height") * 50
-
-        local b = self.silencer_rem_textur
-        if not b then
-            self.silencer_rem_textur = CUIStatic()
-            b = self.silencer_rem_textur
-            b:SetWindowName("silencer_rem_textur")
-            b:SetAutoDelete(true)
-            CIconParams(sect_addon):set_shader(b)
-            self:AttachChild(b)
-        end
-        -- b:SetOriginalRect(xa,ya,wa,ha)
-        b:Init(x_sil, y_sil, wa / 2, ha / 2)
+    if not self.cur_rem_textur then
+        self.cur_rem_textur = CUIStatic()
+        self.cur_rem_textur:SetAutoDelete(true)
+		self.cur_rem_textur:SetWndPos(x, y)
+		self.cur_rem_textur:SetWndSize(tw / 2, th / 2)
+        self.cur_rem_textur:Enable(false)
+		local icon = CreateCellItem(de_item:get_inventory_item())
+		icon:Init(self.cur_rem_textur, 1)
+        self:AttachChild(self.cur_rem_textur)
     end
 end
 
