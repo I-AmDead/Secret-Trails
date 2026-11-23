@@ -182,7 +182,6 @@ function CUIDescriptionWnd:subscribe()
         { signal = "on_wheel", fun = self.OnMouseWheel, self = self },
         { signal = "on_update", fun = self.OnUpdate, self = self },
         { signal = "on_item_menu", fun = self.HideDescription, self = self },
-        { signal = "on_drag_drop", fun = self.HideDescription, self = self },
     }
 
     local sm = ogsr_signals.get_mgr()
@@ -244,8 +243,8 @@ end
 function CUIDescriptionWnd:ShowProps(tbl, separator)
     local st
     for i = 1, #tbl, 2 do
-        local a = tbl[i]
-        local b = tbl[i + 1]
+        local a = tbl[ i ]
+        local b = tbl[ i + 1 ]
 
         st = self.xml:InitStatic("props", self.scroll_v)
         st:SetFadeDuration(shift_show_descr / 1000)
@@ -313,21 +312,22 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, prop_type, target_ite
     local cur_sect = target_section or self.section
 
     for i = 1, #tbl, 2 do
-        local a = tbl[i]
-        local b = tbl[i + 1]
+        local a = tbl[ i ]
+        local b = tbl[ i + 1 ]
         local color = color_default
 
         local st = self.xml:InitStatic("props_ini", self.scroll_v)
         st:SetHeight(cell_size)
 
-        local w = math.min(CIconParams(a).grid_width, 2) * 50
+        local w = math.min(get_u32(a, "inv_grid_width"), 2) * 50
         local ww = w * self.k_icon
         local www = cell_size * 2
 
         st.icon = CUIStatic()
         st.icon:Init((www - ww) / 2, 0, ww, cell_size)
         st:AttachChild(st.icon)
-        CIconParams(a):set_shader(st.icon)
+        local icon = CreateCellItem(a)
+        icon:Init(st.icon, 1)
 
         www = www + 2
         st.text = CUIStatic()
@@ -357,13 +357,14 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, prop_type, target_ite
             color = color_default
             local left = st:GetWidth() / 2
 
-            w = math.min(CIconParams(b).grid_width, 2) * 50
+            w = math.min(get_u32(b, "inv_grid_width"), 2) * 50
             ww = w * self.k_icon
 
             st.icon2 = CUIStatic()
             st.icon2:Init(left + (www - ww) / 2, 0, ww, cell_size)
             st:AttachChild(st.icon2)
-            CIconParams(b):set_shader(st.icon2)
+            local icon2 = CreateCellItem(b)
+            icon2:Init(st.icon2, 1)
 
             www = www + 2
             st.text2 = CUIStatic()
@@ -475,13 +476,10 @@ function CUIDescriptionWnd:ShowDescription(item)
         self.item_icon:SetHeight(40 * get_u32(self.section, "inv_grid_height"))
         self.scroll_v:AddWindow(self.item_icon, true)
 
-        self.addH = self.addH + self.item_icon:GetHeight() + vert_interval
+        self.addH = self.addH + self.item_icon:GetHeight()
 	
-        local icon = CreateCellItem(self.item:get_inventory_item())
+        local icon = self.item:is_weapon() and CreateCellItem(self.item:get_inventory_item()) or CreateCellItem(self.section)
         icon:Init(self.item_icon, 1)
-
-        local i = icon:GetIcon()
-        i.icon_group = get_u32(self.section, "icon_group", 0)
 
         self:AddIndent(self.stH)
 
@@ -817,18 +815,14 @@ function CUIDescriptionWnd:Remove()
 end
 
 function CUIDescriptionWnd:OnItemFocus(obj)
-    if not obj then
-        return
-    end
+    if not obj then return end
 
     if self.itemInFocus == obj:id() and self.frame:IsShown() then
         return
     end
 
-    if self.itemInFocus ~= obj:id() then
-        self:HideDescription()
-        self.itemInFocus = obj:id()
-    end
+    self:HideDescription()
+    self.itemInFocus = obj:id()
 end
 
 function CUIDescriptionWnd:OnItemFocusLost(obj)
@@ -839,6 +833,8 @@ end
 function CUIDescriptionWnd:OnUpdate(delta)
     if self.frame:IsFading() or self.frame:IsShown() then return end
 
+    if dsh_drag_drop.is_dragging() or GetAlt() then return end
+
     if self.itemInFocus and (self.itemInFocus > 65535 or alife():object(self.itemInFocus)) then
         self:ShowDescription(level.object_by_id(self.itemInFocus))
     end
@@ -846,6 +842,10 @@ end
 
 function CUIDescriptionWnd:OnKeyPress(key, bind)
     if bind ~= key_bindings.kFOCUS then
+        if key == DIK_keys.DIK_LMENU then
+            self:HideDescription()
+            self.itemInFocus = nil
+        end
         return
     end
 
