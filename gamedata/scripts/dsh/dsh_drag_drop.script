@@ -49,11 +49,20 @@ function on_drop(obj)
     on_cell_item_focus_lost(obj)
 end
 
+local dragging_id
 function on_cell_item_mouse(obj, x, y, action)
+    if action == ui_events.DRAG_DROP_ITEM_DRAG then
+        dragging_id = obj:id()
+        return
+    end
+
     if action ~= ui_events.DRAG_DROP_ITEM_DROP then
         return
     end
-    ogsr_signals.get_mgr():call("on_fake_drag_drop", obj, drop_on_obj)
+
+    dragging_id = nil
+
+    ogsr_signals.get_mgr():call("on_fake_drag_drop", obj)
     if drop_on_id then
         local drop_on_obj = level.object_by_id(drop_on_id)
         if drop_on_obj then
@@ -61,4 +70,12 @@ function on_cell_item_mouse(obj, x, y, action)
         end
         drop_on_id = false
     end
+end
+
+function get_dragging_item()
+    return dragging_id and level.object_by_id(dragging_id) or false
+end
+
+function is_dragging()
+    return dragging_id
 end
