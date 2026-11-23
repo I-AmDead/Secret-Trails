@@ -1,19 +1,22 @@
 --[[----------------------------------------------------------------------
 -|ogsr_quick_slots.script
 -|Creator I AM DEAD, xrKrodin
--|Update xrKrodin
--|Last Update xrKrodin
+-|Update I AM DEAD
 ------------------------------------------------------------------------]]
+
+local inv_wnd = nil
 
 local slots_wnd_storage = {}
 local slot_focus = false
-local count_item_slot = { 0, 0, 0, 0 }
+local count_item_slot = {0, 0, 0, 0}
+
 local slots_pos = {
-	{ 375, 600, 30, 33 },
-	{ 415, 600, 30, 33 },
-	{ 455, 600, 30, 33 },
-	{ 495, 600, 30, 33 }
+	{ 375, 600, 35, 40 },
+	{ 415, 600, 35, 40 },
+	{ 455, 600, 35, 40 },
+	{ 495, 600, 35, 40 }
 }
+
 local item_in_slot = {
 	function() return ogse.load_var("item_in_slot_1", "medkit") end,
 	function() return ogse.load_var("item_in_slot_2", "bandage") end,
@@ -21,10 +24,15 @@ local item_in_slot = {
 	function() return ogse.load_var("item_in_slot_4", "antirad") end
 }
 
--- Получение количества предметов в инвентаре ГГ
+local function is_quickslot_item(obj)
+	if not obj then return false end
+	return get_string(obj:section(), "eat_portions_num") ~= nil
+end
+
 local function count_item_by_section(section)
+	if not section or section == "" then return 0 end
 	local count = 0
-	db.actor:iterate_inventory(function (dummy, item)
+	db.actor:iterate_inventory(function(dummy, item)
 		if item:section() == section then
 			count = count + 1
 		end
@@ -32,25 +40,90 @@ local function count_item_by_section(section)
 	return count
 end
 
-class "CUI_InvButton" (CUIScriptWnd)
-function CUI_InvButton:__init(slot_num) super()
-	local id = "slot_" .. slot_num
-	self.slot = CUIButton()
-	self.slot:SetWindowName("CUI_InvButton_slot_"..slot_num)
-	self.slot:SetAutoDelete( true )
-	CIconParams(item_in_slot[slot_num]()):set_shader( self.slot )
-	self.slot:Init(unpack(slots_pos[slot_num]))
-	self:Register(self.slot, id)
+class "CUI_QuickSlot" (CUIScriptWnd)
+function CUI_QuickSlot:__init(slot_num) super()
+	self.slot_num = slot_num
+	local id = "quick_slot_" .. slot_num
+	local x, y, w, h = unpack(slots_pos[slot_num])
 
+	-- Основной контейнер слота
+	self.slot = CUIStatic()
+	self.slot:SetWindowName("CUI_QuickSlot_" .. slot_num)
+	self.slot:SetAutoDelete(true)
+	self.slot:Init(x, y, w, h)
+
+	-- Подсветка слота (используем встроенную белую текстуру движка)
+	self.highlight = CUIStatic()
+	self.highlight:SetWindowName("highlight")
+	self.highlight:SetAutoDelete(true)
+	self.highlight:Init(0, 0, w, h)
+	self.highlight:InitTexture("ui\\ui_enemy_frame")
+	self.highlight:SetStretchTexture(true)
+	self.highlight:TextureOn()
+	self.slot:AttachChild(self.highlight)
+
+	self.cell_item = nil
+	self:SetHighlight("none")
+
+	self:Register(self.slot, id)
 	self:SetAutoDelete(true)
 	self:Show(true)
 
-	self:AddCallback(id, ui_events.STATIC_FOCUS_RECEIVED, function(n) slot_focus = n end, slot_num)
-	self:AddCallback(id, ui_events.STATIC_FOCUS_LOST, function() slot_focus = false end)
+	-- Коллбэки наведения и ухода курсора
+	self:AddCallback(id, ui_events.STATIC_FOCUS_RECEIVED, self.OnFocusReceive, self)
+	self:AddCallback(id, ui_events.STATIC_FOCUS_LOST, self.OnFocusLost, self)
+
+	self:Refresh()
 end
 
-function CUI_InvButton:__finalize()
-	--log1("--delete CUI_InvButton")
+function CUI_QuickSlot:__finalize()
+end
+
+function CUI_QuickSlot:Refresh()
+	if self.cell_item then
+		self.slot:DetachChild(self.cell_item)
+		self.cell_item = nil
+	end
+
+	local section = item_in_slot[self.slot_num]()
+	if section and section ~= "" then
+		self.cell_item = CreateCellItem(section)
+		if self.cell_item then
+			self.cell_item:Init(self.slot, 0.6)
+			local has_item = db.actor:object(section) ~= nil
+			self.cell_item:SetColor(has_item and GetARGB(255, 255, 255, 255) or GetARGB(128, 255, 255, 255))
+		end
+	end
+end
+
+function CUI_QuickSlot:SetHighlight(mode)
+	if mode == "drag_ok" then
+		self.highlight:SetColor(GetARGB(85, 0, 255, 40))
+	elseif mode == "drag_bad" then
+		self.highlight:SetColor(GetARGB(85, 240, 0, 0))
+	elseif mode == "hover" then
+		self.highlight:SetColor(GetARGB(55, 255, 255, 155))
+	else
+		self.highlight:SetColor(GetARGB(15, 255, 255, 255))
+	end
+end
+
+function CUI_QuickSlot:OnFocusReceive()
+	slot_focus = self.slot_num
+
+	local drag_obj = dsh_drag_drop.get_dragging_item()
+	if drag_obj then
+		self:SetHighlight(is_quickslot_item(drag_obj) and "drag_ok" or "drag_bad")
+	else
+		self:SetHighlight("hover")
+	end
+end
+
+function CUI_QuickSlot:OnFocusLost()
+	if slot_focus == self.slot_num then
+		slot_focus = false
+	end
+	self:SetHighlight("none")
 end
 
 local quick_slot_icon = {}
@@ -63,47 +136,57 @@ local function add_hud()
 
 	for i = 1, 4 do
 		local section = item_in_slot[i]()
-		local quick_slot_back = hud:GetCustomStatic("quick_slot_back_"..i) or hud:AddCustomStatic("quick_slot_back_"..i, true)
 
-		local dik = bind_to_dik(key_bindings["kQUICK_SLOT_"..i])
+		local quick_slot_back = hud:GetCustomStatic("quick_slot_back_" .. i) or hud:AddCustomStatic("quick_slot_back_" .. i, true)
+
+		local dik = bind_to_dik(key_bindings["kQUICK_SLOT_" .. i])
 		local key_name = dik and dik_to_keyname(dik) or false
 
 		if not quick_slot_icon[i] then
 			quick_slot_icon[i] = CUIStatic()
 			quick_slot_icon[i]:SetAutoDelete(true)
-			quick_slot_icon[i]:SetWndPos(5, 7)
-			quick_slot_icon[i]:SetWndSize(26, 26)
+			quick_slot_icon[i]:SetWndPos(2, 5)
+			quick_slot_icon[i]:SetWndSize(30, 30)
 			quick_slot_icon[i]:SetStretchTexture(true)
-			CIconParams(section):set_shader(quick_slot_icon[i])
 			quick_slot_back:wnd():AttachChild(quick_slot_icon[i])
 
 			quick_slot_num[i] = CUIStatic()
 			quick_slot_num[i]:SetAutoDelete(true)
-			quick_slot_num[i]:SetText("x"..count_item_slot[i])
 			quick_slot_num[i]:SetFont(GetFontCustom("ui_font_saar16"))
 			quick_slot_num[i]:SetWndPos(4, 2)
 			quick_slot_back:wnd():AttachChild(quick_slot_num[i])
 
 			quick_slot_key[i] = CUIStatic()
 			quick_slot_key[i]:SetAutoDelete(true)
-			quick_slot_key[i]:SetText(key_name and key_name:sub(2) or "")
 			quick_slot_key[i]:SetFont(GetFontCustom("ui_font_saar16"))
 			quick_slot_key[i]:SetWndPos(23, 26)
 			quick_slot_back:wnd():AttachChild(quick_slot_key[i])
-		else
-			CIconParams(section):set_shader(quick_slot_icon[i])
-			quick_slot_icon[i]:SetColor(db.actor:object(section) and GetARGB(255,255,255,255) or GetARGB(128,255,255,255))
-			quick_slot_num[i]:SetText("x"..count_item_slot[i])
-			quick_slot_key[i]:SetText(key_name and key_name:sub(2) or "")
 		end
-		--quick_slot_icon:wnd():SetColor(db.actor:object(section) and GetARGB(255,255,255,255) or GetARGB(128,255,255,255))
+
+		quick_slot_icon[i]:DetachAll()
+		if section and section ~= "" then
+			local icon = CreateCellItem(section)
+			if icon then
+				icon:Init(quick_slot_icon[i], 1.0)
+				icon:SetColor(db.actor:object(section) and GetARGB(255, 255, 255, 255) or GetARGB(128, 255, 255, 255))
+			end
+			quick_slot_num[i]:SetText("x" .. count_item_slot[i])
+		else
+			quick_slot_num[i]:SetText("")
+		end
+
+		quick_slot_key[i]:SetText(key_name and key_name:sub(2) or "")
 	end
 end
 
 local function slot_change(slot, section)
 	ogse.save_var("item_in_slot_" .. slot, section)
-	CIconParams(section):set_shader(slots_wnd_storage[slot].slot)
 	count_item_slot[slot] = count_item_by_section(section)
+
+	if slots_wnd_storage[slot] then
+		slots_wnd_storage[slot]:Refresh()
+		slots_wnd_storage[slot]:SetHighlight(slot_focus == slot and "hover" or "none")
+	end
 
 	local snd_obj = xr_sound.get_safe_sound_object([[interface\inv_slot]])
 	snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.7)
@@ -111,10 +194,9 @@ local function slot_change(slot, section)
 end
 
 local function on_item_menu(menu, obj, cellitem)
-	if not obj then return end
+	if not inv_wnd then return end
 
-	local quickslot = get_string(obj:section(), "eat_portions_num")
-	if not quickslot then return end
+	if not is_quickslot_item(obj) then return end
 
 	for i = 1, 4 do
 		menu:AddItem(game.translate_string("st_move_on_quick_slot") .. " " .. i, 1000 + i)
@@ -133,71 +215,78 @@ local function on_item_menu_execute(item_tag, obj, cellitem)
 	end
 end
 
+local hud_update = false
 local function on_drag_drop(obj)
-	local quickslot = get_string(obj:section(), "eat_portions_num")
-	if not quickslot or not slot_focus then return end
-
+	if not slot_focus or not is_quickslot_item(obj) then return end
 	slot_change(slot_focus, obj:section())
 end
 
 local function on_item_take(obj)
 	for i = 1, 4 do
-		local item = item_in_slot[i]()
-		if obj:section() == item then
+		if obj:section() == item_in_slot[i]() then
 			count_item_slot[i] = count_item_slot[i] + 1
+			hud_update = true
 		end
 	end
-	add_hud()
+
+	if hud_update then
+		add_hud()
+		hud_update = false
+	end
 end
 
 local function on_item_drop(obj)
 	for i = 1, 4 do
-		local item = item_in_slot[i]()
-		if obj:section() == item then
+		if obj:section() == item_in_slot[i]() then
 			count_item_slot[i] = count_item_slot[i] - 1
+			hud_update = true
 		end
 	end
-	add_hud()
+
+	if hud_update then
+		add_hud()
+		hud_update = false
+	end
 end
 
 local function inventory_open()
-	local inv_wnd = level.get_inventory_wnd()
+	inv_wnd = level.get_inventory_wnd()
+	slot_focus = false
 
-	for i = 1, 4 do   
-		slots_wnd_storage[i] = CUI_InvButton( i )
-		inv_wnd:AttachChild( slots_wnd_storage[i].slot )
+	for i = 1, 4 do
+		slots_wnd_storage[i] = CUI_QuickSlot(i)
+		inv_wnd:AttachChild(slots_wnd_storage[i].slot)
 	end
 end
 
 local function inventory_hide()
-	local inv_wnd = level.get_inventory_wnd()
-
 	for i = 1, 4 do
 		if slots_wnd_storage[i] then
-			inv_wnd:DetachChild( slots_wnd_storage[i].slot )
+			inv_wnd:DetachChild(slots_wnd_storage[i].slot)
 		end
 	end
 
+	inv_wnd = nil
+
 	slots_wnd_storage = {}
+	slot_focus = false
 end
 
 local function eat_qs_item(slot)
 	local section = item_in_slot[slot]()
-	if section then
+	if section and section ~= "" then
 		local item = db.actor:object(section)
 		if item then
 			db.actor:eat(item)
 			quick_slot_key[slot]:SetTextColorEx(GetARGB(255, 0, 255, 0))
-			dsh.timeout(300, 
-			function()
-				quick_slot_key[slot]:SetTextColorEx(GetARGB(255, 255, 255, 255))			
+			dsh.timeout(300, function()
+				quick_slot_key[slot]:SetTextColorEx(GetARGB(255, 255, 255, 255))
 			end)
 			return true
 		else
 			quick_slot_num[slot]:SetTextColorEx(GetARGB(255, 255, 0, 0))
-			dsh.timeout(300, 
-			function()
-				quick_slot_num[slot]:SetTextColorEx(GetARGB(255, 255, 255, 255))			
+			dsh.timeout(300, function()
+				quick_slot_num[slot]:SetTextColorEx(GetARGB(255, 255, 255, 255))
 			end)
 		end
 	end
@@ -211,24 +300,30 @@ local binds_table = {
 }
 
 local function on_key_down(key, bind)
+	if key == DIK_keys.MOUSE_2 and slot_focus then
+		if item_in_slot[slot_focus]() ~= "" then
+			slot_change(slot_focus, "")
+			return true
+		end
+	end
+
 	if level.main_input_receiver() or not db.actor:alive() or device().precache_frame > 1 or not ogsr_actor_animation.allow_animation() then return end
 
 	local fun = binds_table[bind]
-
 	if fun then
 		return fun()
 	end
 end
 
 function attach(sm)
-	sm:subscribe({ signal = "on_inventory_open", fun = inventory_open })
-	sm:subscribe({ signal = "on_inventory_hide", fun = inventory_hide })
-	sm:subscribe({ signal = "on_item_menu",      fun = on_item_menu })
+	sm:subscribe({ signal = "on_inventory_open",    fun = inventory_open })
+	sm:subscribe({ signal = "on_inventory_hide",    fun = inventory_hide })
+	sm:subscribe({ signal = "on_item_menu",         fun = on_item_menu })
 	sm:subscribe({ signal = "on_item_menu_execute", fun = on_item_menu_execute })
-	sm:subscribe({ signal = "on_fake_drag_drop", fun = on_drag_drop })
-	sm:subscribe({ signal = "on_take",           fun = on_item_take })
-	sm:subscribe({ signal = "on_drop",           fun = on_item_drop })
-	sm:subscribe({ signal = "on_use",            fun = on_item_drop })
-	sm:subscribe({ signal = "on_key_down",	     fun = on_key_down })
-	sm:subscribe({ signal = "on_first_update",   fun = add_hud })
+	sm:subscribe({ signal = "on_fake_drag_drop",    fun = on_drag_drop })
+	sm:subscribe({ signal = "on_take",              fun = on_item_take })
+	sm:subscribe({ signal = "on_drop",              fun = on_item_drop })
+	sm:subscribe({ signal = "on_use",               fun = on_item_drop })
+	sm:subscribe({ signal = "on_key_down",          fun = on_key_down })
+	sm:subscribe({ signal = "on_first_update",      fun = add_hud })
 end
