@@ -74,31 +74,31 @@ local function fix_radar_ac()
     end
 end
 
-local function on_drag_drop(obj)
-    local section = obj:section()
-
-    if not (db.actor:item_in_slot(6) and db.actor:item_in_slot(6):section() == "nano_outfit") then
-        return
-    end
-    if not (section and (section == "af_buliz" or section == "af_spirit_4")) then
+local function on_drag_drop(obj, drop_on_obj)
+    if not (drop_on_obj or obj) then
         return
     end
 
-    if section == "af_buliz" and new_dialog.count_item("af_buliz", 5) then
+    if drop_on_obj:section() ~= "nano_outfit" and (obj:section() ~= "af_buliz" or obj:section() ~= "af_spirit_4") then
+        return
+    end
+
+    if not new_dialog.count_item(obj:section(), 5) then
+        return
+    end
+
+    if obj:section() == "af_buliz" then
         news_manager.send_tip(db.actor, "nano_mod_complete_w")
-        ogse.remove_inv_items_by_section(section, 5)
-        ogse.remove_inv_items_by_section(db.actor:item_in_slot(6):section())
         ogse.spawn_item_in_inv("nano_outfit_addw")
-        local snd_obj = xr_sound.get_safe_sound_object([[interface\inv_slot]])
-        snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.7)
-    elseif section == "af_spirit_4" and new_dialog.count_item("af_spirit_4", 5) then
+    else
         news_manager.send_tip(db.actor, "nano_mod_complete_h")
-        ogse.remove_inv_items_by_section(section, 5)
-        ogse.remove_inv_items_by_section(db.actor:item_in_slot(6):section())
         ogse.spawn_item_in_inv("nano_outfit_addh")
-        local snd_obj = xr_sound.get_safe_sound_object([[interface\inv_slot]])
-        snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.7)
     end
+
+    ogse.remove_inv_items_by_section(obj:section(), 5)
+    ogse.remove_inv_items_by_section(drop_on_obj:section(), 1)
+    local snd_obj = xr_sound.get_safe_sound_object([[interface\inv_slot]])
+    snd_obj:play_no_feedback(db.actor, sound_object.s2d, 0, vector(), 0.7)
 end
 
 local function spawn_sverhprovodnik()
@@ -380,7 +380,7 @@ end
 function attach(sm)
     sm:subscribe({signal = "on_first_update",   fun = fix_new_first})
     sm:subscribe({signal = "on_update",         fun = spawn_sverhprovodnik})
-    sm:subscribe({signal = "on_fake_drag_drop", fun = on_drag_drop})
+    sm:subscribe({signal = "on_drag_drop",      fun = on_drag_drop})
     sm:subscribe({signal = "on_npc_death",      fun = death_npc_item})
     sm:subscribe({signal = "on_item_to_slot",   fun = on_item_to_slot})
 end
