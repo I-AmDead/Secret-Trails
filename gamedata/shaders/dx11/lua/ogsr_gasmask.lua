@@ -25,7 +25,7 @@ function element_1(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "ogsr_gasmask_blur")
 		:zb(false, false)
 
-	shader:dx10texture("s_image", "$user$postprocess")
+	shader:dx10texture("s_image", "$user$backbuffer")
 
 	shader:dx10sampler("smp_base")
 	shader:dx10sampler("smp_nofilter")
@@ -37,7 +37,7 @@ function element_2(shader, t_base, t_second, t_detail)
 	shader:begin("stub_screen_space", "ogsr_gasmask_breath")
 		:zb(false, false)
 
-	shader:dx10texture("s_image", "$user$postprocess")
+	shader:dx10texture("s_image", "$user$backbuffer")
 	shader:dx10texture("s_image_blurred", "$user$mask_drops_blur")
 	shader:dx10texture("s_breath", "shaders\\gasmasks\\mask_breath")
 

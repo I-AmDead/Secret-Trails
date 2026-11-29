@@ -14,7 +14,7 @@ uniform float ssfx_wpn_dof_2;
 float3 SSFX_DOF(float2 tc, float depth, float3 img)
 {
     // Full Blur Scene + CA
-    float CA = float2(4.0f / screen_res.x, 4.0f / screen_res.y);
+    float2 CA = float2(4.0f / screen_res.x, 4.0f / screen_res.y);
     float3 blur_far = 0;
     blur_far.r = s_blur_2.SampleLevel(smp_rtlinear, tc + CA, 0).r;
     blur_far.g = s_blur_2.SampleLevel(smp_rtlinear, tc, 0).g;
@@ -43,28 +43,16 @@ float3 SSFX_DOF(float2 tc, float depth, float3 img)
         float ratio = screen_res.y / screen_res.x;
         float2 blur_res = float2(blur_w, blur_w) * float2(offset_f * ratio, offset_f);
 
-        // Offset pattern
-        float2 blur_Offsets[8] = {float2(-blur_res.x, -blur_res.y), // XOX
-                                  float2(blur_res.x, blur_res.y), // OOO
-                                  float2(blur_res.x, -blur_res.y), // XOX
-                                  float2(-blur_res.x, blur_res.y),
+        // Compact 5-tap weighted blur. Bilinear sampling covers the footprint
+        // while reducing the former 16 weapon-blur taps to four ring taps + center.
+        float2 tap = blur_res * 1.5f;
+        float3 weapon_blur = img * 0.28f;
+        weapon_blur += s_image.SampleLevel(smp_rtlinear, tc + float2( tap.x, 0), 0).rgb * 0.18f;
+        weapon_blur += s_image.SampleLevel(smp_rtlinear, tc + float2(-tap.x, 0), 0).rgb * 0.18f;
+        weapon_blur += s_image.SampleLevel(smp_rtlinear, tc + float2(0,  tap.y), 0).rgb * 0.18f;
+        weapon_blur += s_image.SampleLevel(smp_rtlinear, tc + float2(0, -tap.y), 0).rgb * 0.18f;
 
-                                  float2(0, -blur_res.y), // OXO
-                                  float2(blur_res.x, 0), // XOX
-                                  float2(-blur_res.x, 0), // OXO
-                                  float2(0, blur_res.y)};
-
-        float3 Wpn_Blur = 0;
-
-        // Create blur
-        for (int b = 0; b < 8; b++)
-        {
-            Wpn_Blur += s_image.SampleLevel(smp_rtlinear, tc + blur_Offsets[b], 0).rgb;
-            Wpn_Blur += s_image.SampleLevel(smp_rtlinear, tc + blur_Offsets[b] * 2, 0).rgb;
-        }
-
-        // Normalize blur
-        img = Wpn_Blur / 16;
+        img = weapon_blur;
 
         // Peripheral vision blur with extra help from s_blur_2
         img = lerp(img, blur_far, saturate(0.4f - (1.0f - edgeBlur)));

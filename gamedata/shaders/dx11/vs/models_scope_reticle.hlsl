@@ -20,7 +20,6 @@ VSOutput _main(v_model I)
     VSOutput O;
 
     O.HPos = mul(m_WVP, I.P);
-    O.HPos.xy = get_taa_jitter(O.HPos);
 
     O.Tex0 = I.Tex0.xy;
 

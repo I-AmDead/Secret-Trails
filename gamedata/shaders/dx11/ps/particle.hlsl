@@ -1,9 +1,9 @@
 #include "common\common.h"
-
-#define DEPTH_EPSILON 0.1h
+#include "common\soft_particles.h"
 
 struct PSInput
 {
+    float4 HPos : SV_Position;
     float2 Tex0 : TEXCOORD0;
     float4 Tex1 : TEXCOORD1;
     float4 Color : COLOR0;
@@ -24,16 +24,7 @@ PSOutput main(PSInput I) : SV_Target
 
     float4 result = I.Color * s_base.Sample(smp_base, I.Tex0);
 
-    float2 tcProj = I.Tex1.xy / I.Tex1.w;
-
-    float depth = gbuffer_depth(tcProj);
-    float spaceDepth = depth - I.Tex1.z - DEPTH_EPSILON;
-
-    if (spaceDepth < -2 * DEPTH_EPSILON)
-        spaceDepth = 100000.0h; //  Skybox doesn't draw into position buffer
-
-    result.a *= Contrast(saturate(spaceDepth * 1.3h), 2);
-    result.rgb *= Contrast(saturate(spaceDepth * 1.3h), 2);
+    result *= soft_particles_fade(I.Tex1, I.HPos);
 
     clip(result.a - (0.01f / 255.0f));
     result.a *= I.Fog * I.Fog; // ForserX: Port Skyloader fog fix

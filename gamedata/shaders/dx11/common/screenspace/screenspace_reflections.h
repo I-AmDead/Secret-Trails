@@ -37,7 +37,7 @@ float4 SSFX_ssr_fast_ray(float3 ray_start_vs, float3 ray_dir_vs, float2 tc)
 	// Noise to "improve" consistency between steps
 	float2 uv_noise = tc + timers.x * (ssr_setup.w > 0);
 	uv_noise.x *= screen_res.x / screen_res.y;
-	float noise = s_vollight.Sample(smp_linear, uv_noise).x * ssr_setup.w * 0.1f;
+	float noise = s_vollight.SampleLevel(smp_linear, uv_noise, 0).x * ssr_setup.w * 0.1f;
 
 	// Initialize Ray
 	RayTrace ssr_ray = SSFX_ray_init(ray_start_vs, ray_dir_vs, 150, q_ssr_steps[SSFX_SSR_QUALITY].x, 1.0f);
