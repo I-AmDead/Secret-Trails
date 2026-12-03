@@ -249,7 +249,7 @@ float3 gbuffer_view_space(float2 tc, float2 pos2d)
 
 float gbuffer_depth(float2 tc)
 {
-    return s_position.Sample(smp_nofilter, tc).z;
+    return s_position.SampleLevel(smp_nofilter, tc, 0).z;
 }
 
 float gbuffer_material(float2 tc)
