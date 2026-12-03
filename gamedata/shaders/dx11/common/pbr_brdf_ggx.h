@@ -37,7 +37,7 @@ float3 Lit_GGX(float NdotL, float NdotH, float NdotV, float VdotH, float3 F0, fl
     float D = D_GGX(NdotH, a2);
 
     // Masking-shadowing
-    float V = G2_Smith_Correlated(NdotL, NdotV, a);
+    float V = G2_SmithJointApprox(NdotL, NdotV, a);
 
     // Fresnel
     float3 f90Atten = saturate(50 * F0); // UE4 specular shadowing
@@ -46,10 +46,7 @@ float3 Lit_GGX(float NdotL, float NdotH, float NdotV, float VdotH, float3 F0, fl
     // Numerator
     float3 numerator = (D * V) * F;
 
-    // Denominator
-    float denominator = max(1e-5, 4.0 * NdotV * NdotL);
-
-    return numerator / denominator;
+    return numerator;
 }
 
 // UE4 mobile approx
@@ -104,8 +101,8 @@ float2 integrate_brdf(float roughness, float NV)
 float3 EnvGGX(float3 f0, float rough, float nDotV)
 {
     // UE4 GGX
-    float3 f90Atten = saturate(1.0 - rough);
-    float2 AB = GGXEnvironmentBRDFScaleBias(rough, nDotV);
+    float3 f90Atten = saturate(50 * f0);
+    float2 AB = EnvBRDFApprox(rough, nDotV);
 
     // LVutner GGX
     // float2 AB = integrate_brdf(rough, nDotV);

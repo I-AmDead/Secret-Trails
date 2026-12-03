@@ -24,18 +24,6 @@ float3 calc_albedo_boost(float3 albedo)
     return Soft_Light(albedo, blend);
 }
 
-float4 _ls()
-{
-    float4 ls = ssfx_lightsetup_1;
-    if (abs(ls.x) + abs(ls.y) < 1e-5)
-    {
-        ls.x = 1.0;
-        ls.y = 0.0;
-    }
-
-    return float4(ls.x, saturate(ls.y), 0, 0);
-}
-
 float3 calc_albedo(float4 albedo, float material_ID)
 {
     float metalness = calc_metalness(albedo.a, material_ID);
@@ -82,10 +70,8 @@ float calc_rough(float albedo_gloss, float material_ID)
 
     float roughpow = 0.5 / max(0.001, 1 - Ldynamic_color.w);
     float rough = pow(lerp(ROUGHNESS_HIGH, ROUGHNESS_LOW, albedo_gloss), roughpow);
-    rough = saturate(rough * rough);
-    rough = max(rough, 0.035f);
 
-    return rough;
+    return saturate(rough * rough);
 }
 
 void calc_rain(inout float3 albedo, inout float3 specular, inout float rough, in float4 alb_gloss, in float material_ID, in float rainmask)
@@ -103,7 +89,10 @@ void calc_rain(inout float3 albedo, inout float3 specular, inout float rough, in
 
 void calc_foliage(inout float3 albedo, inout float3 specular, inout float rough, in float4 alb_gloss, in float mat_id)
 {
-    specular = (abs(mat_id - MAT_FLORA) <= MAT_FLORA_ELIPSON) ? alb_gloss.g * 0.02 : specular;
+    if (abs(mat_id - MAT_FLORA) <= MAT_FLORA_ELIPSON)
+    {
+        specular = alb_gloss.g * 0.05f; // max( light * 0.025f, 0.008f);
+    }
 }
 
 float F_Shlick(float f0, float f90, float vDotH) { return lerp(f0, f90, pow(1 - vDotH, 5)); }
@@ -116,13 +105,6 @@ float3 getSpecularDominantDir(float3 N, float3 R, float roughness)
     float lerpFactor = smoothness * (sqrt(smoothness) + roughness);
 
     return lerp(N, R, lerpFactor);
-}
-
-float HorizonOcclusion(float3 N, float3 R)
-{
-    float horizon = saturate(1.0 + 1.2 * dot(R, N));
-
-    return horizon * horizon;
 }
 
 #include "common\pbr_brdf_blinn.h" //brdf
@@ -162,53 +144,34 @@ float3 Lit_Specular(float nDotL, float nDotH, float nDotV, float vDotH, float3 f
 #endif
 }
 
-float specAA_rough(float3 N, float rough, float nDotL, float vDotH)
-{
-    float3 dnx = ddx(N), dny = ddy(N);
-    float variance = dot(dnx, dnx) + dot(dny, dny);
-    float add_r = saturate(variance * 0.30);
-    float r2 = rough * rough + add_r;
-
-    return saturate(sqrt(r2));
-}
-
-float3 Lit_BRDF(float rough_in, float3 albedo, float3 f0, float3 V, float3 N, float3 L)
+float3 Lit_BRDF(float rough, float3 albedo, float3 f0, float3 V, float3 N, float3 L)
 {
     float3 H = normalize(V + L);
+
+    float DotNV = dot(N, V);
+
     float nDotL = saturate(dot(N, L));
     float nDotH = saturate(dot(N, H));
-    float nDotV = max(1e-5f, dot(N, V));
+    float nDotV = max(1e-5, DotNV);
     float vDotH = saturate(dot(V, H));
-
-    float rough = specAA_rough(N, rough_in, nDotL, vDotH);
 
     float3 diffuse_term = Lit_Diffuse(nDotL, nDotV, vDotH, rough).rrr;
     diffuse_term *= albedo;
 
     // Specular
-    float rough_sun = max(rough, 0.004f);
-    float3 specular_term = Lit_Specular(nDotL, nDotH, nDotV, vDotH, f0, rough_sun);
+    float3 specular_term = Lit_Specular(nDotL, nDotH, nDotV, vDotH, f0, rough);
 
     // Horizon falloff
-    float g = saturate(min(nDotV, nDotL));
-    float horizon = lerp(0.4f, 1.0f, smoothstep(0.15f, 0.4f, g));
-    specular_term *= horizon;
+    float horizon = saturate(DotNV * 2.0f);
+    specular_term *= horizon * horizon;
 
     // Specular color
-    float4 ls = _ls();
-    float specStrength = max(ls.x, 0.0f);
-    float specColorMix = saturate(ls.y);
-
     float3 light = saturate(Ldynamic_color.rgb);
-    float li = max(1e-3f, max(light.r, max(light.g, light.b)));
-    float3 lnorm = light / li;
+    specular_term *= 1.0f - ((light.r + light.g + light.b) / 3.0) * (1.0f - ssfx_lightsetup_1.x);
+    specular_term *= lerp(1.0f, Ldynamic_color.rgb, ssfx_lightsetup_1.y);
 
-    float3 specColor = lerp(1.0.xxx, lnorm, specColorMix);
-
-    specular_term *= specStrength;
-    specular_term *= specColor;
-
-    return (diffuse_term + specular_term) * nDotL * PI;
+    // SSS Update 19 - Smooth Shading ( squared nDotL )
+    return (diffuse_term + specular_term) * nDotL * nDotL * PI;
 }
 
 float EnvBurley(float roughness, float NV)
@@ -240,7 +203,7 @@ float3 Amb_Specular(float3 f0, float rough, float nDotV)
 float3 Amb_BRDF(float rough, float3 albedo, float3 f0, float3 env_d, float3 env_s, float3 V, float3 N)
 {
     float DotNV = dot(N, V);
-    float nDotV = max(1e-5f, dot(N, V));
+    float nDotV = max(1e-5, DotNV);
 
     float3 diffuse_term = Amb_Diffuse(f0, rough, nDotV);
     diffuse_term *= env_d * albedo;
@@ -248,8 +211,10 @@ float3 Amb_BRDF(float rough, float3 albedo, float3 f0, float3 env_d, float3 env_
     float3 specular_term = Amb_Specular(f0, rough, nDotV);
     specular_term *= env_s;
 
-    float3 R = reflect(-V, N);
-    specular_term *= HorizonOcclusion(N, R);
+    float horizon = saturate(DotNV * 2.0f); // 0.95
+    horizon *= horizon;
+
+    specular_term *= horizon;
 
     return diffuse_term + specular_term;
 }
