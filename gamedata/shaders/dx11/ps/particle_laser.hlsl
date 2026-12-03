@@ -5,11 +5,11 @@ uniform float4 m_affects;
 
 struct PSInput
 {
-    float4 HPos : SV_Position;
     float2 Tex0 : TEXCOORD0;
     float4 Tex1 : TEXCOORD1;
     float4 Color : COLOR0;
     float Fog : FOG;
+    float4 HPos : SV_Position;
 };
 
 struct PSOutput
