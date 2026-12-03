@@ -8,5 +8,5 @@ float4 main(float2 Tex0 : TEXCOORD0) : SV_Target
     float4 t_base = s_base.Sample(smp_base, Tex0);
     float mig = 1.0f - (m_affects.x * 2.f);
 
-    return float4(t_base.rgb, laser_params.x > 0.f ? (random(timers.xz) > mig ? 0.f : t_base.a) : 0.f);
+    return float4(t_base.rgb, 0.f);
 }
