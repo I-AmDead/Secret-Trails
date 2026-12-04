@@ -1,7 +1,8 @@
 local kScreen = math.min((1024 / 768) / (device().width / device().height), 1)
 local cell_size = 30
 local vert_interval = 2
-local shift_show_descr = 400
+
+local shift_show_descr = 700
 
 local color_default = { 255, 255, 255, 255 }
 local color_gray = { 255, 160, 160, 160 }
@@ -162,7 +163,7 @@ function CUIDescriptionWnd:__init(owner)
     local st_probe = self.xml:InitStatic("props", nil)
     self.stH = st_probe:GetHeight() + vert_interval
 
-    self.frame:SetFadeDuration(shift_show_descr / 1000)
+    self.frame:SetFadeDurationDefault()
     self.frame:Show(false)
 
     self:subscribe()
@@ -202,6 +203,7 @@ function CUIDescriptionWnd:unsubscribe()
 
     self.subscribed = nil
     self.itemInFocus = nil
+    self.shift_tmr = nil
     self.pinned_id = nil
     self.frame:Show(false)
 end
@@ -247,7 +249,7 @@ function CUIDescriptionWnd:ShowProps(tbl, separator)
         local b = tbl[ i + 1 ]
 
         st = self.xml:InitStatic("props", self.scroll_v)
-        st:SetFadeDuration(shift_show_descr / 1000)
+        st:SetFadeDurationDefault()
 
         local left = st:GetWidth() / 2
 
@@ -810,6 +812,7 @@ end
 
 function CUIDescriptionWnd:Remove()
     self:unsubscribe()
+    self.shift_tmr = nil
     self.pinned_id = nil
     self.owner = nil
 end
@@ -823,6 +826,7 @@ function CUIDescriptionWnd:OnItemFocus(obj)
 
     self:HideDescription()
     self.itemInFocus = obj:id()
+    self.shift_tmr = time_global() + shift_show_descr
 end
 
 function CUIDescriptionWnd:OnItemFocusLost(obj)
@@ -831,12 +835,17 @@ function CUIDescriptionWnd:OnItemFocusLost(obj)
 end
 
 function CUIDescriptionWnd:OnUpdate(delta)
-    if self.frame:IsFading() or self.frame:IsShown() then return end
+    if (self.shift_tmr and self.shift_tmr < time_global()) or delta == true then
 
-    if dsh_drag_drop.is_dragging() or GetAlt() then return end
+        if self.frame:IsFading() or self.frame:IsShown() then return end
 
-    if self.itemInFocus and (self.itemInFocus > 65535 or alife():object(self.itemInFocus)) then
-        self:ShowDescription(level.object_by_id(self.itemInFocus))
+        if dsh_drag_drop.is_dragging() or GetAlt() then return end
+
+        if self.itemInFocus and (self.itemInFocus > 65535 or alife():object(self.itemInFocus)) then
+            self:ShowDescription(level.object_by_id(self.itemInFocus))
+        end
+
+        self.shift_tmr = nil
     end
 end
 
