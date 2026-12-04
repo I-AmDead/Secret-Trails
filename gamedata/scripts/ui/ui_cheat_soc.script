@@ -216,14 +216,38 @@ function cheat_menu:ShowDescription(index)
     local px = 145 - (pw / 2)
     local py = 105 - (ph / 2)
 
-    if file == false then
-        CIconParams(sect):set_shader(self.icon)
-    else
-        self.icon:InitTexture(file)
-        self.icon:SetOriginalRect(sizes.x, sizes.y, sizes.width, sizes.height)
+    if self.item_icon then
+        self.descWnd:DetachChild(self.item_icon)
+        self.item_icon = nil
     end
 
-    self.icon:Init(px, py, pw, ph)
+    if file == false then
+        self.icon:Show(false)
+
+        local icon_width = pw
+        local icon_height = ph
+        self.item_icon = CUIStatic()
+        self.item_icon:SetAutoDelete(true)
+        self.item_icon:SetWndPos(145 - (icon_width / 2), 105 - (icon_height / 2))
+        self.item_icon:SetWndSize(icon_width, icon_height)
+        self.item_icon:Enable(false)
+
+        local cell_icon = CreateCellItem(sect)
+        if cell_icon then
+            cell_icon:Init(self.item_icon, 1)
+            self.descWnd:AttachChild(self.item_icon)
+        else
+            self.item_icon = nil
+            self.icon:Show(true)
+            CIconParams(sect):set_shader(self.icon)
+            self.icon:Init(px, py, pw, ph)
+        end
+    else
+        self.icon:Show(true)
+        self.icon:InitTexture(file)
+        self.icon:SetOriginalRect(sizes.x, sizes.y, sizes.width, sizes.height)
+        self.icon:Init(px, py, pw, ph)
+    end
 
     local description = get_string(sect, "description", "%c[255,255,0,0]<no description>")
     local cst = get_float(sect, "cost")
