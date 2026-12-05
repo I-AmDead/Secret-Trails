@@ -115,8 +115,7 @@ function evaluator_crazy_grenadier:evaluate()
 
     if self.a.throwing then
         local be = npc:best_enemy()
-        local enemy_wounded = be and xr_wounded.is_wounded(be) and
-                                  (not rx_kill_wounded or self.storage:property(rx_kill_wounded.evid_enemy_wounded))
+        local enemy_wounded = be and xr_wounded.is_wounded(be) and (not rx_kill_wounded or self.storage:property(rx_kill_wounded.evid_enemy_wounded))
         if self.a.psyh_action or not be or enemy_wounded or npc:critically_wounded() or self.action_time < time_global() and
             self.planner:current_action_id() ~= actid_crazy_fire_in_the_hole then
             self.a.next_check_time = time_global() + check_prd * 2
@@ -201,7 +200,9 @@ function evaluator_crazy_grenadier:evaluate()
     elseif not see then
         return false
     end
+
     local target_pos = target_pos or see and be:position() or npc:memory_position(be)
+
     -- выберем из имеющихся гранат нужную
     local avail_grenades = {}
     for sect, t in pairs(grenade_params) do
@@ -210,12 +211,15 @@ function evaluator_crazy_grenadier:evaluate()
             table.insert(avail_grenades, sect)
         end
     end
+
     if #avail_grenades < 1 then
         spawn_grenade(self)
         return false
     end
+
     --	table.sort(avail_grenades,function(a,b) return grenade_params[a].radius > grenade_params[b].radius end)
     local choosen = avail_grenades[math.random(#avail_grenades)]
+
     -- проверим расстояние
     local npc_pos = npc:position()
     local dist = npc_pos:distance_to(target_pos)
@@ -231,14 +235,15 @@ function evaluator_crazy_grenadier:evaluate()
     -- выберем точку
     local dev = self.disp * (dist + 90)
     --	local pp = vector():set(target_pos)
-    target_pos:add(vector():set(math.random(-dev, dev) * 0.01, math.random(-dev, dev) * 0.004,
-        math.random(-dev, dev) * 0.01))
+    target_pos:add(vector():set(math.random(-dev, dev) * 0.01, math.random(-dev, dev) * 0.004, math.random(-dev, dev) * 0.01))
+
     -- эй, есть там кто
     local radius = grenade_params[choosen].radius + 1
     if not check_victims(npc, npc_pos, target_pos, radius,
         not see and memory_time > mid_enemy_memory_time and dev * 0.01 < radius) then -- ,memory_time>mid_enemy_memory_time and dev*0.01<radius
         return false
     end
+
     -- можно швыряться - вероятность никого не задеть (кроме врагов) достаточно велика
     self.a.from_vert = npc:level_vertex_id()
     self.a.from_pos = npc_pos
@@ -247,8 +252,7 @@ function evaluator_crazy_grenadier:evaluate()
     local from_dir = vector():sub(self.a.target_point, self.a.from_pos):normalize()
     self.a.grenades_from_pos = npc:bone_position("bip01_head"):add(from_dir:div(3))
 
-    local obj =
-        create_grenade(choosen .. "_test", self.a.grenades_from_pos, npc:level_vertex_id(), npc:game_vertex_id())
+    local obj = create_grenade(choosen .. "_test", self.a.grenades_from_pos, npc:level_vertex_id(), npc:game_vertex_id())
     level.client_spawn_manager():add(obj.id, -1, throw, self.a)
     self.a.grenade_data = {
         time = 3000,
@@ -619,8 +623,7 @@ function action_fire_in_the_hole:execute()
     end
 
     if tg > self.end_time then
-        local obj = create_grenade(grenade:section().."_fake", self.a.grenades_from_pos, npc:level_vertex_id(),
-            npc:game_vertex_id())
+        local obj = create_grenade(grenade:section().."_fake", self.a.grenades_from_pos, npc:level_vertex_id(), npc:game_vertex_id())
         level.client_spawn_manager():add(obj.id, -1, throw, self.a)
         self.a.grenade_data = {
             section = grenade:section(),
@@ -981,8 +984,7 @@ function action_psyh:execute()
     end
 
     if self.armed_time and time_global() - self.armed_time > grenade_params[self.a.psyh_grenade].explode_time then
-        local obj = create_grenade(self.a.psyh_grenade.."_fake", npc:bone_position("bip01_r_hand"), npc:level_vertex_id(),
-            npc:game_vertex_id())
+        local obj = create_grenade(self.a.psyh_grenade.."_fake", npc:bone_position("bip01_r_hand"), npc:level_vertex_id(), npc:game_vertex_id())
         level.client_spawn_manager():add(obj.id, -1, explode, {
             section = self.a.psyh_grenade,
             initiator = npc:id()
@@ -1012,8 +1014,7 @@ function action_psyh:finalize()
             local enemy = npc:best_enemy()
             local pos = enemy and npc:memory_position(enemy)
             if pos and pos:distance_to(npc:position()) < 20 then
-                local obj = create_grenade(grenade:section().."_fake", npc:bone_position("bip01_head"), npc:level_vertex_id(),
-                    npc:game_vertex_id())
+                local obj = create_grenade(grenade:section().."_fake", npc:bone_position("bip01_head"), npc:level_vertex_id(), npc:game_vertex_id())
                 local d = {
                     section = grenade:section(),
                     target = pos,
@@ -1049,8 +1050,7 @@ function action_psyh:hit_callback(amount, dir, who, bone_id)
         if grenade and grenade:parent() then
             self.object:drop_item(grenade)
             if self.armed_time then
-                grenade:set_fastcall(spoof_grenade, {time_global() + 500, grenade:id(), grenade:name(),
-                                                     self.armed_time - time_global()})
+                grenade:set_fastcall(spoof_grenade, {time_global() + 500, grenade:id(), grenade:name(), self.armed_time - time_global()})
             end
         end
         self.a.psyh_grenade = nil
@@ -1063,8 +1063,7 @@ function action_psyh:death_callback()
     if grenade and grenade:parent() then
         if self.armed_time then
             local npc = self.object
-            local obj = create_grenade(grenade:section().."_fake", npc:bone_position("bip01_r_hand"), npc:level_vertex_id(),
-                npc:game_vertex_id())
+            local obj = create_grenade(grenade:section().."_fake", npc:bone_position("bip01_r_hand"), npc:level_vertex_id(), npc:game_vertex_id())
             local d = {
                 section = grenade:section(),
                 target = grenade:position(),
