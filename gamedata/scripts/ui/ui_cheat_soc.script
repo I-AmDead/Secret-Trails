@@ -48,6 +48,10 @@ function cheat_menu:FillList()
     local tbl = ui_cheat_main.cheat_list[index2field[self.menu_index]]
     self.len_tbl = table.getn(tbl)
     if self.len_tbl == 0 then
+        self.item_description:HideDescription()
+        self.descWnd:Show(false)
+        self.btn_del:Enable(false)
+        self.section_name:SetText("")
         return
     end
     for i = 1, self.len_tbl do
@@ -125,6 +129,9 @@ function cheat_menu:InitControls()
 
     ctrl = xml:InitStatic("description:templ_item", self.scroll_v)
     self.descr = xml:InitStatic("description:descr_list", ctrl)
+
+    -- Independent description panel: no inventory callbacks or live item required.
+    self.item_description = ui_inv_descr.CUIDescriptionWnd(self, { x = 15, y = 45, max_height = 700 })
 end
 
 function cheat_menu:InitCallBacks()
@@ -195,59 +202,35 @@ end
 function cheat_menu:ShowDescription(index)
     local itm = self.list:GetItem(index)
     if itm == nil then
+        self.item_description:HideDescription()
+        self.descWnd:Show(false)
         return
     end
 
     local sect = itm.sct:GetText()
-    local sizes, file
-    if self.menu_index == 8 then
-        self.btn_del:Enable(false)
-        sizes, file = ui_cheat_main.give_monster_icon(sect)
-    else
-        sizes = ui_cheat_main.give_item_icon(sect)
-        file = false
-        if ui_cheat_main.gameIsOn then
-            self.btn_del:Enable(db.actor:object(sect))
-        end
+    self.section_name:SetText(sect)
+    if self.menu_index ~= 8 then
+        self.descWnd:Show(false)
+        self.btn_del:Enable(ui_cheat_main.gameIsOn and db.actor:object(sect) ~= nil)
+        self.item_description:ShowSection(sect)
+        return
     end
+
+    -- World entities keep their dedicated portrait and description.
+    self.item_description:HideDescription()
+    self.descWnd:Show(true)
+    self.btn_del:Enable(false)
+    local sizes, file = ui_cheat_main.give_monster_icon(sect)
 
     local pw = sizes.width
     local ph = sizes.height
     local px = 145 - (pw / 2)
     local py = 105 - (ph / 2)
 
-    if self.item_icon then
-        self.descWnd:DetachChild(self.item_icon)
-        self.item_icon = nil
-    end
-
-    if file == false then
-        self.icon:Show(false)
-
-        local icon_width = pw
-        local icon_height = ph
-        self.item_icon = CUIStatic()
-        self.item_icon:SetAutoDelete(true)
-        self.item_icon:SetWndPos(145 - (icon_width / 2), 105 - (icon_height / 2))
-        self.item_icon:SetWndSize(icon_width, icon_height)
-        self.item_icon:Enable(false)
-
-        local cell_icon = CreateCellItem(sect)
-        if cell_icon then
-            cell_icon:Init(self.item_icon, 1)
-            self.descWnd:AttachChild(self.item_icon)
-        else
-            self.item_icon = nil
-            self.icon:Show(true)
-            CIconParams(sect):set_shader(self.icon)
-            self.icon:Init(px, py, pw, ph)
-        end
-    else
-        self.icon:Show(true)
-        self.icon:InitTexture(file)
-        self.icon:SetOriginalRect(sizes.x, sizes.y, sizes.width, sizes.height)
-        self.icon:Init(px, py, pw, ph)
-    end
+    self.icon:Show(true)
+    self.icon:InitTexture(file)
+    self.icon:SetOriginalRect(sizes.x, sizes.y, sizes.width, sizes.height)
+    self.icon:Init(px, py, pw, ph)
 
     local description = get_string(sect, "description", "%c[255,255,0,0]<no description>")
     local cst = get_float(sect, "cost")
@@ -257,7 +240,6 @@ function cheat_menu:ShowDescription(index)
     self.cost:SetText(cst and string.format("Цена: %d руб.", cst) or "")
     self.weight:SetText(wght and string.format("Вес: %.2f кг.", wght) or "")
     self.scroll_v:ScrollToBegin()
-    self.section_name:SetText(sect)
 end
 
 function cheat_menu:OnListItemDbClicked()

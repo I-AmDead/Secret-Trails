@@ -127,32 +127,47 @@ local function get_installed_scope_section(wpn, section)
     return get_string(section, "scope_name")
 end
 
---------------------------------------------------------------------------------------------------------
-class "CUIDescriptionWnd"(CUIScriptWnd)
+local function get_section_category(section)
+    local class_id = get_string(section, "class", "")
+    if class_id == "ARTEFACT" then return "artefact" end
+    if class_id == "WP_KNIFE" then return "knife" end
+    if class_id == "AMMO" then return "ammo" end
+    if class_id == "G_F1" or class_id == "G_RGD5" then return "grenade" end
+    if class_id == "E_STLK" or string.find(class_id, "^EQU_") then return "outfit" end
+    if sys_ini:line_exist(section, "ammo_class") then return "weapon" end
+    if class_id == "II_FOOD" or class_id == "II_BOTTL" or class_id == "II_MEDKI"
+        or class_id == "II_BANDG" or class_id == "II_ANTIR" then return "food" end
+    return nil
+end
 
-function CUIDescriptionWnd:__init(owner)
+--------------------------------------------------------------------------------------------------------
+class "CUIDescriptionWnd"(CUIWindow)
+
+-- options: x/y for a fixed panel, max_height, scroll_step (default 40),
+-- inventory_signals (default false).
+-- Keep the instance while its owner exists; call Remove before discarding it.
+function CUIDescriptionWnd:__init(owner, options)
     super()
     self.owner = owner
+    self.options = options or {}
 
-    self.scrollPos = 0
     self.k_icon = cell_size * kScreen / 50
     self.pinned_id = nil
     self.itemInFocus = nil
     self.subscribed = nil
 
     self:Init(0, 0, 1024, 768)
-    self:SetAutoDelete(true)
+    -- Lua owns this window; Remove detaches it before the owner can delete it.
+    self:SetAutoDelete(false)
 
     self.xml = CScriptXmlInit()
     self.xml:ParseFile("script_wnd\\ui_inv_descr.xml")
 
-    self.frame = self.xml:InitFrame("description", owner)
+    self.frame = self.xml:InitFrame("description", self)
     self.inv_name = self.xml:InitStatic("description:inv_name", self.frame)
 
     self.scroll_v = self.xml:InitScrollView("description:scroll_v", self.frame)
     self.scroll_height = self.scroll_v:GetHeight()
-    self.descr = self.xml:InitStatic("description:descr_list", nil)
-    self.descr:SetAutoDelete(false)
 
     self.cost = self.xml:InitStatic("description:cost_wnd", self.frame)
     self.weight_static = self.xml:InitStatic("description:weight_wnd", self.frame)
@@ -160,13 +175,17 @@ function CUIDescriptionWnd:__init(owner)
     self.cond_frame = self.xml:InitStatic("description:frame_condition", self.frame)
     self.cond_scale = self.xml:InitProgressBar("description:condition_progress", self.cond_frame)
 
-    local st_probe = self.xml:InitStatic("props", nil)
+    local st_probe = self.xml:InitStatic("props", self.frame)
     self.stH = st_probe:GetHeight() + vert_interval
+    st_probe:Show(false)
 
     self.frame:SetFadeDurationDefault()
     self.frame:Show(false)
 
-    self:subscribe()
+    owner:AttachChild(self)
+    if self.options.inventory_signals then
+        self:subscribe()
+    end
 end
 
 function CUIDescriptionWnd:__finalize() end
@@ -179,6 +198,7 @@ function CUIDescriptionWnd:subscribe()
     self.subscribed = {
         { signal = "on_cell_item_focus", fun = self.OnItemFocus, self = self },
         { signal = "on_cell_item_focus_lost", fun = self.OnItemFocusLost, self = self },
+        { signal = "on_cell_item_mouse", fun = self.OnItemMouse, self = self },
         { signal = "on_key_down", fun = self.OnKeyPress, self = self },
         { signal = "on_wheel", fun = self.OnMouseWheel, self = self },
         { signal = "on_update", fun = self.OnUpdate, self = self },
@@ -192,45 +212,102 @@ function CUIDescriptionWnd:subscribe()
 end
 
 function CUIDescriptionWnd:unsubscribe()
-    if not self.subscribed then
-        return
-    end
-
-    local sm = ogsr_signals.get_mgr()
-    for _, s in ipairs(self.subscribed) do
-        sm:unsubscribe(s)
+    self:RestoreBackgroundScroll()
+    if self.subscribed then
+        local sm = ogsr_signals.get_mgr()
+        for _, s in ipairs(self.subscribed) do
+            sm:unsubscribe(s)
+        end
     end
 
     self.subscribed = nil
     self.itemInFocus = nil
+    self.item = nil
+    self.is_comparing = nil
     self.shift_tmr = nil
     self.pinned_id = nil
     self.frame:Show(false)
 end
 
 function CUIDescriptionWnd:HideDescription()
+    self:RestoreBackgroundScroll()
     self.itemInFocus = nil
+    self.shift_tmr = nil
 
     if self.frame:IsShown() then
         self.frame:Show(false)
     end
 end
 
-function CUIDescriptionWnd:OnMouseWheel(mode)
-    if not self.frame:IsShown() then
-        return
-    end
-    if self.frame:GetHeight() < 768 then
-        return
+function CUIDescriptionWnd:LockBackgroundScroll()
+    if not self.options.inventory_signals or not self.owner then return end
+
+    if not self.background_scrollbar then
+        local bag = self.owner:FindChild("dragdrop_bag")
+        -- This engine gives drag/drop lists an XML debug name, not a
+        -- WindowName. The inventory bag is the only list under bag_static.
+        local bag_parent = self.owner:FindChild("bag_static")
+        local bar = (bag and bag:FindChild("scroll_v"))
+            or (bag_parent and bag_parent:FindChild("scroll_v"))
+        if not bar then return end
+        self.background_scrollbar = { bar = bar, shown = bar:IsShown() }
     end
 
-    local n = mode > 0 and -40 or 40
-    local mx = self.scroll_v:GetMaxScrollPos()
-    if mx > self.scroll_height then
-        mx = mx - self.scroll_height
+    -- CUIDragDropListEx handles the wheel only while its scrollbar is shown.
+    -- ReinitScroll may show it again after an inventory refresh.
+    local state = self.background_scrollbar
+    state.shown = state.shown or state.bar:IsShown()
+    state.bar:Show(false)
+end
+
+function CUIDescriptionWnd:RestoreBackgroundScroll()
+    local state = self.background_scrollbar
+    if not state then return end
+    state.bar:Show(state.shown)
+    self.background_scrollbar = nil
+end
+
+-- Read the native position so wheel, scrollbar dragging and keyboard stay in sync.
+function CUIDescriptionWnd:ScrollBy(offset)
+    if not self.frame:IsShown() then
+        return false
     end
-    self.scrollPos = math.clamp(self.scrollPos + n, 0, mx)
-    self.scroll_v:SetScrollPos(self.scrollPos)
+    self.scroll_v:ForceUpdate()
+    self.scroll_v:SetScrollPos(self.scroll_v:GetCurrentScrollPos() + offset)
+    return true
+end
+
+function CUIDescriptionWnd:OnMouseWheel(mode)
+    if mode == 0 then return false end
+    if not self.frame:IsShown() then return false end
+    -- Actor's wheel callback runs before the native UI in this engine.
+    -- Reapply the lock here in case ReinitScroll has shown the bar again.
+    self:LockBackgroundScroll()
+    local step = self.options.scroll_step or 40
+    return self:ScrollBy(mode > 0 and -step or step)
+end
+
+-- Other windows can forward their keyboard events here without subscribing
+-- this panel to inventory signals.
+function CUIDescriptionWnd:OnScrollKey(key)
+    if not self.frame:IsShown() then
+        return false
+    end
+
+    if key == DIK_keys.DIK_PRIOR then
+        return self:ScrollBy(-math.max(self.scroll_v:GetHeight() - 40, 1))
+    elseif key == DIK_keys.DIK_NEXT then
+        return self:ScrollBy(math.max(self.scroll_v:GetHeight() - 40, 1))
+    elseif key == DIK_keys.DIK_HOME then
+        self.scroll_v:ForceUpdate()
+        self.scroll_v:ScrollToBegin()
+        return true
+    elseif key == DIK_keys.DIK_END then
+        self.scroll_v:ForceUpdate()
+        self.scroll_v:ScrollToEnd()
+        return true
+    end
+    return false
 end
 
 function CUIDescriptionWnd:AddSectionBanner(text, color)
@@ -343,8 +420,8 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, prop_type, target_ite
         if
             (prop_type == "ammo" and a == get_cur_wpn_ammo_section(cur_item))
             or (prop_type == "scope" and a == get_installed_scope_section(cur_item, cur_sect))
-            or (prop_type == "silencer" and ogse_wpn_utils.get_silencer_flag(cur_item))
-            or (prop_type == "grenade_launcher" and ogse_wpn_utils.get_grenade_launcher_flag(cur_item))
+            or (prop_type == "silencer" and cur_item and ogse_wpn_utils.get_silencer_flag(cur_item))
+            or (prop_type == "grenade_launcher" and cur_item and ogse_wpn_utils.get_grenade_launcher_flag(cur_item))
         then
             color = color_green
         end
@@ -380,8 +457,8 @@ function CUIDescriptionWnd:ShowPropFromIni(tbl, separator, prop_type, target_ite
             if
                 (prop_type == "ammo" and b == get_cur_wpn_ammo_section(cur_item))
                 or (prop_type == "scope" and b == get_installed_scope_section(cur_item, cur_sect))
-                or (prop_type == "silencer" and ogse_wpn_utils.get_silencer_flag(cur_item))
-                or (prop_type == "grenade_launcher" and ogse_wpn_utils.get_grenade_launcher_flag(cur_item))
+                or (prop_type == "silencer" and cur_item and ogse_wpn_utils.get_silencer_flag(cur_item))
+                or (prop_type == "grenade_launcher" and cur_item and ogse_wpn_utils.get_grenade_launcher_flag(cur_item))
             then
                 color = color_green
             end
@@ -418,32 +495,33 @@ function CUIDescriptionWnd:get_second_item(item)
 end
 
 function CUIDescriptionWnd:render_item_block(target_item, show_title_banner)
-    local sect = target_item:section()
-    local cond = target_item:condition()
+    local sect = target_item and target_item:section() or self.section
+    local cond = target_item and target_item:condition() or 1
+    local category = target_item and get_item_category(target_item) or get_section_category(sect)
 
     if show_title_banner then
         local title = game.translate_string(news_manager.get_inv_name(sect))
         self:AddSectionBanner(string.format("— %s —", title), color_yellow)
     end
 
-    if target_item:is_eatable_item() then
+    if category == "food" then
         self:ShowEatableParams(sect)
-    elseif target_item:is_weapon_magazined() then
+    elseif category == "weapon" then
         if not forbidden_wpns[sect] then
             self:ShowWeaponParams(target_item, sect)
         end
-    elseif target_item:is_artefact() then
+    elseif category == "artefact" then
         self:ShowAfParams(sect)
-    elseif target_item:is_outfit() then
+    elseif category == "outfit" then
         self:ShowOutfitParams(target_item, sect, cond)
-    elseif target_item:is_knife() then
+    elseif category == "knife" then
         local d = get_float(sect, "fire_distance", 0.0)
         self:ShowProps({ { "fire_distance", game.translate_string("descr_knife_distance"), string.format("%.2f %s", d, game.translate_string("descr_meters")), color_default } }, false)
-    elseif target_item:is_grenade() then
+    elseif category == "grenade" then
         local fr = get_float(sect, "frags_r", 0.0)
         local br = get_float(sect, "blast_r", 0.0)
         self:ShowProps({ { "explosion", game.translate_string("descr_radius"), string.format("%.1f %s", (fr + br) / 2, game.translate_string("descr_meters")), color_default } }, false)
-    elseif target_item:is_ammo() and not target_item:is_grenade() then
+    elseif category == "ammo" then
         if not forbidden_ammo[sect] then
             local kh = get_float(sect, "k_hit", 0.0)
             local bs = get_float(sect, "buck_shot", 0.0)
@@ -452,53 +530,57 @@ function CUIDescriptionWnd:render_item_block(target_item, show_title_banner)
     end
 end
 
+-- Accept either a live inventory item or an INI section, without spawning it.
 function CUIDescriptionWnd:ShowDescription(item)
     if not item or not self.owner then
         return
     end
 
-	self.scroll_v:Clear()
+    local section = type(item) == "string" and item or item:section()
+    if not sys_ini:section_exist(section) then
+        self:HideDescription()
+        return
+    end
+    if type(item) == "string" then item = nil end
+
+    self.scroll_v:Clear()
+    self.descr = nil
+    self.item_icon = nil
 
     self.item = item
-    self.section = item:section()
-    self.condition = item:condition()
+    self.section = section
+    self.condition = item and item:condition() or 1
 
     local inv_name = news_manager.get_inv_name(self.section)
     self.inv_name:SetTextST(inv_name)
 
-    local description = game.translate_string(sys_ini:r_string(self.section, "description"))
+    local description = game.translate_string(get_string(self.section, "description", ""))
 
-    self.is_comparing = self:get_second_item(item)
+    self.is_comparing = item and self:get_second_item(item) or nil
 
     self.addH = 0
-    self:AddIndent(20)
+    local first_row = self:AddIndent(20)
 
-	if not self.is_comparing then
+    if not self.is_comparing then
         self.item_icon = self.xml:InitStatic("description:item_icon", nil)
-        self.item_icon:SetHeight(40 * get_u32(self.section, "inv_grid_height"))
+        self.item_icon:SetHeight(40 * get_u32(self.section, "inv_grid_height", 1))
         self.scroll_v:AddWindow(self.item_icon, true)
 
         self.addH = self.addH + self.item_icon:GetHeight()
 	
-        local icon = self.item:is_weapon() and CreateCellItem(self.item:get_inventory_item()) or CreateCellItem(self.section)
-        icon:Init(self.item_icon, 1)
+        local icon = item and item:is_weapon() and CreateCellItem(item:get_inventory_item()) or CreateCellItem(self.section)
+        if icon then icon:Init(self.item_icon, 1) end
 
         self:AddIndent(self.stH)
 
+        -- Each description belongs to the scroll view and is deleted by Clear.
+        self.descr = self.xml:InitStatic("description:descr_list", nil)
         self.descr:SetText(description)
         self.descr:AdjustHeightToText()
         self.scroll_v:AddWindow(self.descr, true)
-        self.descr:SetAutoDelete(false)
-
-        self.scroll_v:ScrollToBegin()
-        self.scrollPos = 0
 
         self:AddIndent(20)
-	else
-		self.descr:SetHeight(0)
-        self.scroll_v:ScrollToBegin()
-        self.scrollPos = 0
-    
+    else
         self:AddSectionBanner(game.translate_string(game.translate_string("descr_comparing")), color_header)
 	end
 
@@ -510,10 +592,12 @@ function CUIDescriptionWnd:ShowDescription(item)
         self:render_item_block(self.is_comparing, self.is_comparing)
     end
 
-    self.weight_static:SetText(string.format("%s: %.2f %s", game.translate_string("descr_weight"), item:get_weight(), game.translate_string("descr_kg")))
-    self.cost:SetText(string.format("%s: %d %s", game.translate_string("descr_cost"), get_actual_cost(item), game.translate_string("descr_rub")))
+    local weight = item and item:get_weight() or get_float(self.section, "inv_weight", 0)
+    local cost = item and get_actual_cost(item) or get_float(self.section, "cost", 0)
+    self.weight_static:SetText(string.format("%s: %.2f %s", game.translate_string("descr_weight"), weight, game.translate_string("descr_kg")))
+    self.cost:SetText(string.format("%s: %d %s", game.translate_string("descr_cost"), cost, game.translate_string("descr_rub")))
 
-    if need_show_condition(item) then
+    if item and need_show_condition(item) then
         self.cond_frame:Show(true)
         self.cond_frame:SetText(string.format("%s: %.1f%%", game.translate_string("descr_condition"), self.condition * 100))
         self.cond_scale:SetProgressPos(self.condition * 100)
@@ -525,22 +609,38 @@ function CUIDescriptionWnd:ShowDescription(item)
         self.cond_frame:Show(false)
     end
 
-    local hh = self.descr:GetHeight() + self.addH
-    if hh < 668 then
-        self.frame:SetHeight(hh + 90)
-    else
-        self.frame:SetHeight(768)
+    local hh = (self.descr and self.descr:GetHeight() or 0) + self.addH
+    local max_height = math.clamp(self.options.max_height or 768, 100, 768)
+    self.frame:SetHeight(math.min(hh + 90, max_height))
+    self.scroll_v:SetHeight(math.min(self.scroll_height, self.frame:GetHeight() - 90))
+
+    -- Reset after all rows and the viewport size are finalized, on every show.
+    self.scroll_v:ForceUpdate()
+    self.scroll_v:ScrollToBegin()
+    -- Also reset the displayed pad: the engine otherwise eases from its old
+    -- position even though the scrollbar is already at the beginning.
+    local pad = first_row:GetParent()
+    pad:SetWndPos(pad:GetWndPos().x, 0)
+
+    local cr = self.options.x
+    if not cr then
+        cr = self.owner:GetMousePosX()
+        if cr >= 512 then
+            cr = cr - self.frame:GetWidth()
+        else
+            cr = cr + 40
+        end
     end
 
-    local cr = self.owner:GetMousePosX()
-    if cr >= 512 then
-        cr = cr - self.frame:GetWidth()
-    else
-        cr = cr + 40
-    end
-
-    self.frame:SetWndPos(cr, math.min(self.owner:GetMousePosY(), 768 - self.frame:GetHeight()))
+    cr = math.clamp(cr, 0, 1024 - self.frame:GetWidth())
+    local y = math.clamp(self.options.y or self.owner:GetMousePosY(), 0, 768 - self.frame:GetHeight())
+    self.frame:SetWndPos(cr, y)
     self.frame:Show(true)
+    self:LockBackgroundScroll()
+end
+
+function CUIDescriptionWnd:ShowSection(section)
+    self:ShowDescription(section)
 end
 
 -- Показываем параметры съедобных предметов
@@ -569,7 +669,7 @@ function CUIDescriptionWnd:ShowEatableParams(sect)
         end
     end
 
-    local tm = has_alife_info("acv_nar") and get_float(sect, "boost_time", 0) - 10.0 or get_float(sect, "boost_time", 0)
+    local tm = db.actor and has_alife_info("acv_nar") and get_float(sect, "boost_time", 0) - 10.0 or get_float(sect, "boost_time", 0)
     for _, t in ipairs(boost_params) do
         local val = get_float(sect, t.prop, 0.0)
         if val ~= 0.0 then
@@ -617,7 +717,7 @@ function CUIDescriptionWnd:ShowWeaponParams(wpn_item, sect)
         local val = get_float(sect, t.prop, 0.0)
         if val ~= 0.0 then
             if t.prop == "ammo_mag_size" then
-                txt = string.format("%d / %d", wpn_item:get_ammo_in_magazine(), val)
+                txt = wpn_item and string.format("%d / %d", wpn_item:get_ammo_in_magazine(), val) or string.format("%d", val)
             elseif t.prop == "hit_power" then
                 txt = string.format("%.1f", val)
             elseif t.prop == "fire_distance" then
@@ -746,7 +846,7 @@ function CUIDescriptionWnd:ShowOutfitParams(outfit_item, sect, cond)
     sect = sect or self.section
     cond = cond or self.condition
 
-    local outfit = (not self.pinned_id) and db.actor:item_in_slot(6) or nil
+    local outfit = outfit_item and (not self.pinned_id) and db.actor and db.actor:item_in_slot(6) or nil
     local params = {}
 
     for _, t in ipairs(hit_types) do
@@ -812,8 +912,9 @@ end
 
 function CUIDescriptionWnd:Remove()
     self:unsubscribe()
-    self.shift_tmr = nil
-    self.pinned_id = nil
+    if self.owner then
+        self.owner:DetachChild(self)
+    end
     self.owner = nil
 end
 
@@ -834,7 +935,18 @@ function CUIDescriptionWnd:OnItemFocusLost(obj)
     self.itemInFocus = nil
 end
 
+function CUIDescriptionWnd:OnItemMouse(obj, x, y, action)
+    if action == ui_events.WINDOW_LBUTTON_DOWN then
+        self:HideDescription()
+    end
+end
+
 function CUIDescriptionWnd:OnUpdate(delta)
+    if self.frame:IsShown() then
+        self:LockBackgroundScroll()
+    else
+        self:RestoreBackgroundScroll()
+    end
     if (self.shift_tmr and self.shift_tmr < time_global()) or delta == true then
 
         if self.frame:IsFading() or self.frame:IsShown() then return end
@@ -850,6 +962,9 @@ function CUIDescriptionWnd:OnUpdate(delta)
 end
 
 function CUIDescriptionWnd:OnKeyPress(key, bind)
+    if self:OnScrollKey(key) then
+        return true
+    end
     if bind ~= key_bindings.kFOCUS then
         if key == DIK_keys.DIK_LMENU then
             self:HideDescription()
@@ -910,12 +1025,13 @@ function CUIDescriptionWnd:AddIndent(size)
     local st = self.xml:InitStatic("props", self.scroll_v)
     self.addH = self.addH + size
     st:SetHeight(size)
+    return st
 end
 
 local wnd = nil
 local function open(fn)
     if not wnd then
-		wnd = CUIDescriptionWnd(fn())
+		wnd = CUIDescriptionWnd(fn(), { inventory_signals = true })
 	end
 end
 
