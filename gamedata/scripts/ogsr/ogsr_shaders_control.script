@@ -34,8 +34,8 @@ local ssfx_parallax_setup = {
 }
 
 local function terrain_offset()
-    if (ssfx_parallax_setup[level.name()]) then
-        local setup = ssfx_parallax_setup[level.name()]
+    local setup = ssfx_parallax_setup[level.name()]
+    if setup then
         cmd("ssfx_terrain_offset " .. string.format("%f, %f, %f, %f", setup[1], setup[2], setup[3], setup[4]))
     else
         cmd("ssfx_terrain_offset 0, 0, 0, 0")
@@ -46,8 +46,6 @@ local function on_first_update()
     dof_disable()
     terrain_offset()
     shader_set_custom_param("radiation_effect", 0, 0, 0, 0)
-    shader_set_custom_param("buzz_effect", 0, 0, 0, 0)
-    shader_set_custom_param("burn_effect", 0, 0, 0, 0)
 end
 
 local function on_key_down(key, bind)
