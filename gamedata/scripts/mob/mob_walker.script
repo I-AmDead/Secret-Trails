@@ -198,8 +198,7 @@ function mob_walker:waypoint_callback(obj, action_type, index)
         -- в нужную сторону - не будет паузы в несколько миллисекунд на поворот.
         self:update(true)
     else
-        abort("object '%s': path_walk '%s', index %d: cannot find corresponding point(s) on path_look '%s'",
-            self.object:name(), self.path_walk, index, self.path_look)
+        abort("object '%s': path_walk '%s', index %d: cannot find corresponding point(s) on path_look '%s'", self.object:name(), self.path_walk, index, self.path_look)
     end
 end
 
@@ -217,8 +216,7 @@ function mob_walker:update_movement_state()
 
     if self.scheduled_snd then
         -- log3("~~[mob_walker:update_movement_state2] patrol path for [%s] is [%s]", self.object:name(), self.st.path_walk)
-        action(self.object, move(m, patrol(self.st.path_walk, patrol.next, patrol.continue)),
-            sound(sound[self.scheduled_snd]), cond(cond.move_end))
+        action(self.object, move(m, patrol(self.st.path_walk, patrol.next, patrol.continue)), sound(sound[self.scheduled_snd]), cond(cond.move_end))
         self.scheduled_snd = nil
     else
         -- log3("~~[mob_walker:update_movement_state3] patrol path for [%s] is [%s]", self.object:name(), self.st.path_walk)
@@ -228,8 +226,7 @@ end
 
 function mob_walker:update_standing_state()
     if self.scheduled_snd then
-        action(self.object, anim(self.cur_anim_set, 0), sound(sound[self.scheduled_snd]),
-            cond(cond.time_end, self.pt_wait_time))
+        action(self.object, anim(self.cur_anim_set, 0), sound(sound[self.scheduled_snd]), cond(cond.time_end, self.pt_wait_time))
         self.scheduled_snd = nil
     else
         action(self.object, anim(self.cur_anim_set, 0), cond(cond.time_end, self.pt_wait_time))
