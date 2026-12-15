@@ -66,7 +66,12 @@ float4 main(p_beam I) : SV_Target
     const float halo = falloff(dist, r * I.seg.w) * 0.2f;
 
     // the core goes a little towards white
-    const float3 result = I.color * (core + halo) + core * 0.3f * dot(I.color, 0.333f);
+    float3 result = I.color * (core + halo) + core * 0.3f * dot(I.color, 0.333f);
+
+    float noise = get_noise(I.local * timers.z) * 2.f;
+    result.r *= noise;
+    result.g *= noise;
+    result.b *= noise;
 
     // the scene depth (render size, read by uv: the target may be of the display size): soft against the surfaces
     // never over the own weapon (the HUD pixels): a beam leaves the lens forward, it crosses the weapon only when the weapon pokes into a
@@ -76,5 +81,5 @@ float4 main(p_beam I) : SV_Target
         scene_z = 100000.f; // the sky is not in the position buffer
     const float soft = saturate((scene_z - I.view_z) / max(laser_params.w, 0.001f));
 
-    return float4(result * (I.energy * soft * end_cut * saturate(I.along) * beam_dust(I.wpos, I.dust)), 0.f);
+    return float4(result * (I.energy * soft * end_cut * saturate(I.along) * beam_dust(I.wpos, I.dust)), 1.f);
 }

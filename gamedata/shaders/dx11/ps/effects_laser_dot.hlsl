@@ -22,7 +22,12 @@ float4 main(p_dot I) : SV_Target
     // the edge of the quad (2.5 radii) at 0
     const float edge = saturate(2.5f - sqrt(d2));
 
-    const float3 result = I.color * (core * 2.f + glow) * edge + core * 0.3f * dot(I.color, 0.333f);
+    float3 result = I.color * (core * 2.f + glow) * edge + core * 0.3f * dot(I.color, 0.333f);
+
+    float noise = get_noise(I.uv * timers.z);
+    result.r *= noise;
+    result.g *= noise;
+    result.b *= noise;
 
     float scene_z = s_position.SampleLevel(smp_nofilter, I.HPos.xy * tracer_res.zw, 0).z;
     if (scene_z < 0.01f)
@@ -31,5 +36,5 @@ float4 main(p_dot I) : SV_Target
     // size, tested at its centre)
     const float vis = saturate((scene_z + I.tol - I.view_z) / I.tol);
 
-    return float4(result * vis, 0.f);
+    return float4(result * vis, 1.f);
 }
